@@ -1,0 +1,12 @@
+<Project>
+
+  <!-- Where AssetEditor's source is: the submodule in this folder -->
+  <PropertyGroup>
+    <AssetEditorDir>$(MSBuildThisFileDirectory)TheAssetEditor\</AssetEditorDir>
+    <DevPluginsDirectory>$(MSBuildThisFileDirectory)DevPlugins\</DevPluginsDirectory>
+  </PropertyGroup>
+
+  <!-- The settings AssetEditor's own projects get, which include embedding the plugin's Language_*.json files -->
+  <Import Project="$(AssetEditorDir)Directory.Build.props" />
+
+</Project>

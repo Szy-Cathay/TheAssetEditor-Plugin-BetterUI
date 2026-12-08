@@ -1,0 +1,19 @@
+# Opens a pull request that moves the plugin to a newer AssetEditor. Start it from the Actions tab.
+name: Update AssetEditor
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: AssetEditor release tag (leave empty for the newest release)
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    uses: TheAssetEditorGroup/TheAssetEditor-Plugins/.github/workflows/update-asseteditor.yml@main
+    with:
+      version: ${{ inputs.version }}

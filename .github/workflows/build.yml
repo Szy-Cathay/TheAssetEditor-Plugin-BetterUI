@@ -1,0 +1,16 @@
+# Builds and tests pushes to the main branch and pull requests. Pushing a version tag, such as v1.2.0, also publishes a release.
+name: Build
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  plugin:
+    uses: TheAssetEditorGroup/TheAssetEditor-Plugins/.github/workflows/build-plugin.yml@main

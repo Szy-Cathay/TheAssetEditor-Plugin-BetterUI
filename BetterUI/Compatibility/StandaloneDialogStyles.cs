@@ -11,6 +11,7 @@ namespace Editors.Appearance.Compatibility;
 internal sealed class StandaloneDialogStyles(ThemeStyles theme, LayoutEdits edits)
 {
     private const string Settings = "AssetEditor.Views.Settings.SettingsWindow";
+    private const string About = "AssetEditor.Views.About.AboutWindow";
     private const string Save = "Editors.KitbasherEditor.ViewModels.SaveDialog.SaveDialogWindow";
     private const string Import = "Editors.Shared.Core.ImportExport.Importing.ImportWindow";
     private const string Export = "Editors.Shared.Core.ImportExport.Exporting.ExportWindow";
@@ -36,6 +37,7 @@ internal sealed class StandaloneDialogStyles(ThemeStyles theme, LayoutEdits edit
         switch (window.GetType().FullName)
         {
             case Settings: SettingsLayout((Grid)root); break;
+            case About: AboutLayout(root); break;
             case Save: SaveLayout((Grid)root); break;
             case Import: TransferLayout((Grid)root, import: true); break;
             case Export: TransferLayout((Grid)root, import: false); break;
@@ -57,11 +59,7 @@ internal sealed class StandaloneDialogStyles(ThemeStyles theme, LayoutEdits edit
     {
         var tabs = (TabControl)root.Children.OfType<UserControl>().Single().Content;
         var pages = tabs.Items.OfType<TabItem>().ToArray();
-        edits.OverrideResourceValue(tabs, Control.TemplateProperty, theme.AnimationTemplate("InspectorContentTabs"));
-        edits.OverrideResourceValue(tabs, ItemsControl.ItemsPanelProperty, theme.AnimationItemsPanel("InspectorTabPanel"));
-        edits.Set(tabs, FrameworkElement.MarginProperty, new Thickness(0));
-        foreach (var tab in pages)
-            edits.OverrideResourceValue(tab, FrameworkElement.StyleProperty, theme.KitbashTabStyle);
+        SettingsTabs(tabs);
 
         var scroll = (ScrollViewer)pages[0].Content;
         Scroll(scroll, new Thickness(0, 3, 12, 0));
@@ -90,20 +88,146 @@ internal sealed class StandaloneDialogStyles(ThemeStyles theme, LayoutEdits edit
             }
         }
 
-        var plugins = (Grid)pages[1].Content;
+        Primary(root.Children.OfType<Button>().Single());
+        if (pages.ElementAtOrDefault(1)?.Content is Grid plugins)
+            PluginLayout(plugins);
+    }
+
+    private void SettingsTabs(TabControl tabs)
+    {
+        edits.OverrideResourceValue(tabs, Control.TemplateProperty, theme.AnimationTemplate("InspectorContentTabs"));
+        edits.OverrideResourceValue(tabs, ItemsControl.ItemsPanelProperty, theme.AnimationItemsPanel("InspectorTabPanel"));
+        edits.Set(tabs, FrameworkElement.MarginProperty, new Thickness(0));
+        foreach (var tab in tabs.Items.OfType<TabItem>())
+            edits.OverrideResourceValue(tab, FrameworkElement.StyleProperty, theme.KitbashTabStyle);
+    }
+
+    private void PluginLayout(Grid plugins)
+    {
+        if (BindingOperations.GetBinding(plugins, FrameworkElement.DataContextProperty)?.Path.Path == "PluginList")
+        {
+            PluginTable(plugins, "AppearanceSettingsPluginList");
+            return;
+        }
+
+        var tabs = plugins.Children.OfType<TabControl>().FirstOrDefault();
+        if (tabs?.Items is not [TabItem, TabItem])
+            return;
+
+        var installed = PluginPage(tabs, "PluginList");
+        var browse = PluginPage(tabs, "PluginBrowser");
+        if (installed == null || browse == null)
+            return;
+
+        SettingsTabs(tabs);
         edits.Set(plugins, FrameworkElement.MarginProperty, new Thickness(0));
-        var table = plugins.Children.OfType<DataGrid>().Single();
-        var tableCard = Card(plugins, table, "AppearanceSettingsPluginList");
-        tableCard.Margin = new Thickness(0, 0, 8, 6);
+        if (plugins.Children.OfType<TextBlock>().FirstOrDefault() is { } accessNote)
+            PluginNotice(accessNote, "Appearance.Muted", new Thickness(2, 4, 2, 9));
+        PluginTable(installed, "AppearanceSettingsInstalledList");
+        PluginTable(browse, "AppearanceSettingsBrowseList");
+        if (BoundText(installed, "HasChanges", UIElement.VisibilityProperty) is { } restart)
+            PluginNotice(restart, "Appearance.Muted", new Thickness(2, 0, 2, 5));
+        if (BoundText(browse, "Message", TextBlock.TextProperty) is { } message)
+            PluginNotice(message, "Appearance.Text", new Thickness(2, 0, 2, 5));
+        if (browse.Children.OfType<DockPanel>().FirstOrDefault() is { } toolbar)
+            PluginToolbar(toolbar);
+        if (plugins.Children.OfType<StackPanel>().FirstOrDefault(panel =>
+            BindingOperations.GetBinding(panel, FrameworkElement.DataContextProperty)?.Path.Path == "PluginChanges") is { } changes)
+            PluginChanges(changes);
+    }
+
+    private static Grid? PluginPage(TabControl tabs, string binding) =>
+        tabs.Items.OfType<TabItem>().Select(tab => tab.Content).OfType<Grid>().FirstOrDefault(page =>
+            BindingOperations.GetBinding(page, FrameworkElement.DataContextProperty)?.Path.Path == binding);
+
+    private static TextBlock? BoundText(Panel panel, string path, DependencyProperty property) =>
+        panel.Children.OfType<TextBlock>().FirstOrDefault(text => BindingOperations.GetBinding(text, property)?.Path.Path == path);
+
+    private void PluginTable(Grid page, string cardName)
+    {
+        var table = page.Children.OfType<DataGrid>().FirstOrDefault(grid =>
+            BindingOperations.GetBinding(grid, ItemsControl.ItemsSourceProperty)?.Path.Path == "Plugins");
+        if (table == null)
+            return;
+
+        var details = page.Children.OfType<Border>().FirstOrDefault(border =>
+            Grid.GetRow(border) == Grid.GetRow(table) && Grid.GetColumn(border) > Grid.GetColumn(table) && border.Child is ScrollViewer);
+        var tableCard = Card(page, table, cardName);
+        tableCard.Margin = new Thickness(0, 3, 7, 6);
         edits.Set(table, FrameworkElement.MarginProperty, new Thickness(0));
         Table(table);
-        var details = plugins.Children.OfType<Border>().Single(border => border != tableCard);
+
+        if (details?.Child is not ScrollViewer scroll)
+            return;
         edits.Set(details, Border.CornerRadiusProperty, new CornerRadius(8));
         edits.OverrideResourceValue(details, Border.BorderBrushProperty, Brushes.Transparent);
         edits.Set(details, Border.BorderThicknessProperty, new Thickness(0));
+        edits.Set(details, FrameworkElement.MarginProperty, new Thickness(0, 3, 0, 6));
         edits.Resource(details, Border.BackgroundProperty, "Appearance.Surface.Card");
-        Scroll((ScrollViewer)details.Child, new Thickness(8, 6, 12, 6));
-        Primary(root.Children.OfType<Button>().Single());
+        Scroll(scroll, new Thickness(3, 2, 10, 2));
+        if (scroll.Content is not StackPanel body)
+            return;
+        if (BoundText(body, "Note", TextBlock.TextProperty) is { } note)
+            PluginNotice(note, "Appearance.Muted", new Thickness(0, 4, 0, 0));
+        foreach (var button in body.Children.OfType<WrapPanel>().SelectMany(actions => actions.Children.OfType<Button>()))
+        {
+            CompactAction(button, primary: Command(button) == "DataContext.InstallCommand");
+            edits.Set(button, FrameworkElement.MarginProperty, new Thickness(0, 0, 5, 4));
+        }
+    }
+
+    private void PluginToolbar(DockPanel toolbar)
+    {
+        edits.Set(toolbar, FrameworkElement.MarginProperty, new Thickness(0, 0, 0, 5));
+        foreach (var button in toolbar.Children.OfType<Button>())
+            CompactAction(button);
+        if (toolbar.Children.OfType<TextBox>().FirstOrDefault() is { } search)
+        {
+            edits.OverrideResourceValue(search, Control.TemplateProperty, theme.Template("TextChrome"));
+            edits.Resource(search, Control.BackgroundProperty, "Appearance.Surface.Control");
+            edits.Resource(search, Control.PaddingProperty, "Appearance.InputPadding");
+            edits.Resource(search, FrameworkElement.MinHeightProperty, "Appearance.ControlHeight");
+        }
+    }
+
+    private void PluginChanges(StackPanel changes)
+    {
+        edits.Set(changes, FrameworkElement.MarginProperty, new Thickness(2, 0, 2, 0));
+        if (BoundText(changes, "Failures", TextBlock.TextProperty) is { } failures)
+            PluginNotice(failures, "Appearance.Danger", new Thickness(0, 0, 0, 5));
+        if (changes.Children.OfType<StackPanel>().FirstOrDefault() is not { } pending)
+            return;
+        if (pending.Children.OfType<TextBlock>().FirstOrDefault() is { } title)
+            edits.Set(title, TextBlock.FontWeightProperty, FontWeights.SemiBold);
+        if (pending.Children.OfType<ScrollViewer>().FirstOrDefault() is { } scroll)
+            Scroll(scroll, new Thickness(0, 0, 12, 0));
+    }
+
+    private void PluginNotice(TextBlock text, string resource, Thickness margin)
+    {
+        edits.Resource(text, TextBlock.ForegroundProperty, resource);
+        edits.Set(text, FrameworkElement.MarginProperty, margin);
+    }
+
+    private void AboutLayout(Panel root)
+    {
+        foreach (var button in root.Children.OfType<StackPanel>().SelectMany(row => row.Children.OfType<Button>()))
+        {
+            // Let the themed metrics size the native actions when the user increases the text scale.
+            edits.Set(button, FrameworkElement.HeightProperty, double.NaN);
+            CompactAction(button, button.IsDefault);
+        }
+    }
+
+    private void CompactAction(Button button, bool primary = false)
+    {
+        edits.OverrideResourceValue(button, Control.TemplateProperty,
+            primary ? theme.AnimationTemplate("PrimaryAction") : theme.Template("ButtonChrome"));
+        edits.Resource(button, Control.BackgroundProperty, primary ? "Appearance.Focus" : "Appearance.Surface.Control");
+        edits.Set(button, Control.BorderThicknessProperty, new Thickness(0));
+        edits.Set(button, FrameworkElement.FocusVisualStyleProperty, theme.KeyboardFocusVisual);
+        edits.Resource(button, Control.PaddingProperty, "Appearance.ButtonPadding");
+        edits.Resource(button, FrameworkElement.MinHeightProperty, "Appearance.ControlHeight");
     }
 
     private void SaveLayout(Grid root)

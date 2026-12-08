@@ -23,6 +23,10 @@
     <ItemGroup>
       <_AppearanceOutput Include="@(_ResolvedProjectReferencePaths)" Condition="'%(Filename)' == 'BetterUI'" />
       <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+        <_Parameter1>AppearanceRepoRoot</_Parameter1>
+        <_Parameter2>$(MSBuildProjectDirectory)\..</_Parameter2>
+      </AssemblyAttribute>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
         <_Parameter1>AppearanceHostRoot</_Parameter1>
         <_Parameter2>$(AssetEditorDir)</_Parameter2>
     </AssemblyAttribute>

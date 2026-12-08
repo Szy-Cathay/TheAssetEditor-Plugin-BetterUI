@@ -7,6 +7,7 @@ using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shell;
+using AssetEditor.ViewModels;
 using Editors.Shared.Core.ImportExport.Exporting;
 using Editors.Shared.Core.ImportExport.Importing;
 using GameWorld.Core.Components;
@@ -26,7 +27,9 @@ internal sealed partial class RenderRun
     private static readonly (string Case, string Type, bool Extra)[] StandaloneDialogs =
     [
         ("SettingsWindow-General", "AssetEditor.Views.Settings.SettingsWindow", false),
-        ("SettingsWindow-Plugins", "AssetEditor.Views.Settings.SettingsWindow", false),
+        ("SettingsWindow-Installed", "AssetEditor.Views.Settings.SettingsWindow", false),
+        ("SettingsWindow-Browse", "AssetEditor.Views.Settings.SettingsWindow", false),
+        ("AboutWindow", "AssetEditor.Views.About.AboutWindow", false),
         ("SaveDialogWindow", "Editors.KitbasherEditor.ViewModels.SaveDialog.SaveDialogWindow", false),
         ("ImportWindow", "Editors.Shared.Core.ImportExport.Importing.ImportWindow", false),
         ("ExportWindow", "Editors.Shared.Core.ImportExport.Exporting.ExportWindow", false),
@@ -61,17 +64,25 @@ internal sealed partial class RenderRun
                 continue;
 
             var type = windows.Single(type => type.FullName == typeName);
+            var page = name switch
+            {
+                "SettingsWindow-Installed" => SettingsPage.Installed,
+                "SettingsWindow-Browse" => SettingsPage.Browse,
+                _ => SettingsPage.General,
+            };
             DialogLayoutSnapshot? baseline = null;
             Capture(themeName, name, type.FullName!, _ =>
             {
                 DemandActiveTheme();
-                var window = factory.Create(type, pluginsTab: name == "SettingsWindow-Plugins");
+                var window = factory.Create(type, page);
                 PopulateDialog(window, name);
                 baseline = new DialogLayoutSnapshot(window);
                 return window;
             }, null, trace, inspect: window =>
             {
                 var opened = CheckDialog(window, name);
+                if (page == SettingsPage.Browse)
+                    CheckBrowseInteraction(window, opened);
                 SetEnabled(false);
                 var restore = baseline!.Verify(window).ToList();
                 SetEnabled(true);
@@ -98,10 +109,77 @@ internal sealed partial class RenderRun
 
         static string? CloseupGroup(string name) => name switch
         {
-            "SettingsWindow-General" or "SettingsWindow-Plugins" or "SaveDialogWindow" => "SettingsAndSaveDialog",
+            "SettingsWindow-General" or "SettingsWindow-Installed" or "SettingsWindow-Browse" or "SaveDialogWindow" => "SettingsAndSaveDialog",
             "ImportWindow" or "ExportWindow" or "MeshFitterWindow" or "ReRiggingWindow" or "BoneMappingWindow" => "ImportExportAndBoneMapping",
             _ => null,
         };
+    }
+
+    private void CheckBrowseInteraction(Window window, List<string> issues)
+    {
+        var (_, plugins) = DialogCases.SettingsTabs(window);
+        var browsePage = (Grid)((TabItem)plugins.Items[1]).Content;
+        var browser = (PluginBrowserViewModel)browsePage.DataContext;
+        var nodes = NativeLayoutSnapshot.Logical((FrameworkElement)window.Content).ToArray();
+        var search = nodes.OfType<TextBox>().Single(text =>
+            BindingOperations.GetBinding(text, TextBox.TextProperty)?.Path.Path == "SearchText");
+        var details = nodes.OfType<Border>().Single(border =>
+            border.DataContext == browser && border.Child is ScrollViewer &&
+            BindingOperations.GetBinding(border, UIElement.VisibilityProperty)?.Path.Path == "SelectedPlugin");
+        var message = nodes.OfType<TextBlock>().Single(text =>
+            BindingOperations.GetBinding(text, TextBlock.TextProperty)?.Path.Path == "Message");
+        var pendingList = nodes.OfType<ItemsControl>().Single(items =>
+            BindingOperations.GetBinding(items, ItemsControl.ItemsSourceProperty)?.Path.Path == "Items");
+        var pendingScroll = (ScrollViewer)pendingList.Parent;
+        var changes = (PluginChangesViewModel)pendingList.DataContext;
+        if (!browser.IsOpen || browser.Plugins.Count != 2 || browser.SelectedPlugin?.Plugin.Id != PluginBrowserFixture.AvailableId ||
+            !changes.HasItems || !pendingList.IsVisible || pendingList.Items.Count != 1 ||
+            pendingScroll.MaxHeight != 90 || pendingScroll.Template.FindName("PART_VerticalScrollBar", pendingScroll) is not ScrollBar ||
+            !CaptureSurface.Elements(pendingList).OfType<Button>().Any(button => button.CommandParameter is PluginChangeItem { Id: PluginBrowserFixture.PendingId }))
+            issues.Add("Browse did not show the fake directory and isolated pending actions.");
+
+        search.SetCurrentValue(TextBox.TextProperty, "no fixture matches");
+        CaptureSurface.Pump();
+        if (browser.Plugins.Count != 0 || browser.SelectedPlugin != null || details.Visibility != Visibility.Collapsed)
+            issues.Add("The search did not hide the empty selection and details.");
+        search.SetCurrentValue(TextBox.TextProperty, "");
+        CaptureSurface.Pump();
+
+        try
+        {
+            _pluginBrowser.FailWithoutCache();
+            Refresh();
+            if (browser.Plugins.Count != 0 || string.IsNullOrWhiteSpace(browser.Message) ||
+                message.Text != browser.Message || !message.IsVisible)
+                issues.Add("Browse did not show the simulated load failure.");
+        }
+        finally
+        {
+            _pluginBrowser.RestoreDirectory();
+            Refresh();
+        }
+
+        DialogCases.SelectSettingsPage(window, SettingsPage.Installed);
+        CaptureSurface.Pump();
+        issues.AddRange(CheckDialog(window, "SettingsWindow-Installed"));
+        DialogCases.SelectSettingsPage(window, SettingsPage.General);
+        CaptureSurface.Pump();
+        issues.AddRange(CheckDialog(window, "SettingsWindow-General"));
+        DialogCases.SelectSettingsPage(window, SettingsPage.Browse);
+        CaptureSurface.Pump();
+        issues.AddRange(CheckDialog(window, "SettingsWindow-Browse"));
+
+        void Refresh()
+        {
+            var request = browser.RefreshCommand.ExecuteAsync(null);
+            var deadline = DateTime.UtcNow.AddSeconds(5);
+            while (!request.IsCompleted && DateTime.UtcNow < deadline)
+                CaptureSurface.Pump();
+            if (!request.IsCompleted)
+                throw new TimeoutException("The simulated Browse request did not complete.");
+            request.GetAwaiter().GetResult();
+            CaptureSurface.Pump();
+        }
     }
 
     private void CaptureAudioMenu(string themeName, EditorInfo info, Dictionary<string, List<BitmapSource>> crops,
@@ -274,22 +352,40 @@ internal sealed partial class RenderRun
         var nodes = CaptureSurface.Elements(root).Where(node => node.IsVisible).ToArray();
         if (root.Name != "AppearanceDialogClient" || root.Margin != new Thickness(14))
             problems.Add("The window did not receive its tracked client layout.");
-        if (name is not ("RenderSettingsWindow" or "NewMetaDataEntryWindow") &&
+        if (name is not ("RenderSettingsWindow" or "NewMetaDataEntryWindow" or "AboutWindow") &&
             !nodes.OfType<Button>().Any(button => button.MinWidth >= 104 && button.BorderThickness == new Thickness(0) &&
                 button.Height == 30 && button.Background is SolidColorBrush brush &&
                 root.TryFindResource("Appearance.Focus") is SolidColorBrush accent && brush.Color == accent.Color))
             problems.Add("The visible primary action has no borderless accent.");
         if (name == "SettingsWindow-General" && nodes.OfType<Border>().Count(item => item.Name == "AppearanceSettingsSection") != 4)
             problems.Add("General settings did not materialize the four rounded sections.");
-        if (name == "SettingsWindow-Plugins" && !nodes.OfType<DataGrid>().Any(table => table.Items.Count > 0 &&
-            table.Parent is Border { Name: "AppearanceSettingsPluginList" }))
-            problems.Add("The actual installed plugin list did not appear inside its rounded card.");
-        if (name is "SettingsWindow-General" or "SettingsWindow-Plugins")
+        if (name.StartsWith("SettingsWindow-", StringComparison.Ordinal))
         {
-            var tabs = nodes.OfType<TabControl>().Single();
-            if (tabs.Template.FindName("AppearanceInspectorTabScroll", tabs) is not ScrollViewer ||
-                tabs.Items.OfType<TabItem>().Any(item => item.Template.FindName("Face", item) is not Border { CornerRadius.TopLeft: 4 }))
+            var (outerTabs, innerTabs) = DialogCases.SettingsTabs(window);
+            if (!HasStyledTabs(outerTabs) || (innerTabs.IsVisible && !HasStyledTabs(innerTabs)))
                 problems.Add("Settings tabs do not use the horizontal inspector header style.");
+        }
+        if (name is "SettingsWindow-Installed" or "SettingsWindow-Browse")
+        {
+            var browse = name == "SettingsWindow-Browse";
+            var card = browse ? "AppearanceSettingsBrowseList" : "AppearanceSettingsInstalledList";
+            if (!nodes.OfType<DataGrid>().Any(table => table.Items.Count > 0 && table.Parent is Border border && border.Name == card))
+                problems.Add("The visible plugin list did not appear inside its rounded card.");
+            if (!nodes.OfType<Border>().Any(border => border.CornerRadius.TopLeft == 8 && border.Child is ScrollViewer scroll &&
+                scroll.Template.FindName("PART_VerticalScrollBar", scroll) is ScrollBar && scroll.HorizontalScrollBarVisibility == ScrollBarVisibility.Disabled))
+                problems.Add("The selected plugin details did not have a rounded card and independent scrolling.");
+            if (browse && !nodes.OfType<TextBox>().Any(input => input.Template.FindName("Chrome", input) is Border))
+                problems.Add("The Browse search did not adopt the themed input chrome.");
+            if (!browse && !nodes.OfType<CheckBox>().Any(check => check.Template?.FindName("Indicator", check) is Border))
+                problems.Add("The installed plugin rows did not materialize themed checkboxes.");
+        }
+        if (name == "AboutWindow")
+        {
+            var actions = nodes.OfType<Button>().Where(button => button.Command != null || button.IsDefault).ToArray();
+            if (actions.Length != 4 || actions.Any(button => !double.IsNaN(button.Height) || button.ActualHeight < button.MinHeight) ||
+                !actions.Any(button => button.IsDefault && button.IsCancel &&
+                    button.Template.FindName("AppearancePrimaryActionFace", button) is Border))
+                problems.Add("About did not retain its three native commands and keyboard close action with scalable themed buttons.");
         }
         if (name == "SaveDialogWindow" && (!nodes.OfType<DataGrid>().Any(table => table.Items.Count >= 3) ||
             !nodes.OfType<Border>().Any(item => item.Name == "AppearanceSaveLodCard") ||
@@ -315,6 +411,10 @@ internal sealed partial class RenderRun
                 problems.Add("The bone dialog still uses a native Aero frame.");
         }
         return problems;
+
+        static bool HasStyledTabs(TabControl tabs) =>
+            tabs.Template.FindName("AppearanceInspectorTabScroll", tabs) is ScrollViewer &&
+            tabs.Items.OfType<TabItem>().All(item => item.Template.FindName("Face", item) is Border { CornerRadius.TopLeft: 4 });
     }
 
     private void PopulateDialog(Window window, string name)

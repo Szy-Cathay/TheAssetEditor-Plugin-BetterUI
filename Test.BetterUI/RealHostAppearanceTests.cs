@@ -39,7 +39,8 @@ public class RealHostAppearanceTests
 
     [TestCase("AudioEditor-MenuOpen", 2)]
     [TestCase("AnimationBatchExporter", 2)]
-    [TestCase("SettingsWindow", 4)]
+    [TestCase("SettingsWindow", 6)]
+    [TestCase("AboutWindow", 2)]
     [TestCase("SaveDialogWindow", 2)]
     [TestCase("ImportWindow", 2)]
     [TestCase("ExportWindow", 2)]
@@ -57,7 +58,7 @@ public class RealHostAppearanceTests
     {
         var configuration = typeof(RealHostAppearanceTests).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()!.Configuration;
         var hostRoot = Metadata("AppearanceHostRoot");
-        var repoRoot = Path.GetFullPath(Path.Combine(hostRoot, ".."));
+        var repoRoot = Path.GetFullPath(Metadata("AppearanceRepoRoot"));
         var runner = Path.Combine(repoRoot, "Test.BetterUI.Renderer", "bin", configuration, "net10.0-windows", "Test.BetterUI.Renderer.exe");
         var host = Path.Combine(hostRoot, "AssetEditor", "bin", "Release", "net10.0-windows");
         var output = Path.Combine(repoRoot, ".local", "appearance-qa", "runtime-tests", Guid.NewGuid().ToString("N"));

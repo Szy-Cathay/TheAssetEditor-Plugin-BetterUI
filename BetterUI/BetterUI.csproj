@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <AssemblyName>BetterUI</AssemblyName>
+    <RootNamespace>Editors.Appearance</RootNamespace>
+    <PluginId>better-ui</PluginId>
+    <PluginName>BetterUI</PluginName>
+    <Version>0.1.1</Version>
+    <PluginDescription>Modern dark and light themes, accent colors, type scaling, and interface density for AssetEditor.</PluginDescription>
+    <PluginAuthor>Szy-Cathay</PluginAuthor>
+    <AssetEditorBuiltInPlugin>false</AssetEditorBuiltInPlugin>
+    <OutputPath Condition="'$(AppearancePackageOutput)' != ''">$(AppearancePackageOutput)</OutputPath>
+  </PropertyGroup>
+  <Import Project="$(AssetEditorDir)Editors\Plugin.props" />
+  <ItemGroup>
+    <ProjectReference Include="$(AssetEditorDir)Shared\SharedCore\Shared.Core\Shared.Core.csproj" />
+    <ProjectReference Include="$(AssetEditorDir)Shared\SharedUI\Shared.Ui\Shared.Ui.csproj" />
+    <EmbeddedResource Include="Theme\HostBrushMap.json" />
+    <InternalsVisibleTo Include="Test.BetterUI" />
+  </ItemGroup>
+</Project>

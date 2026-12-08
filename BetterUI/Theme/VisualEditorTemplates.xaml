@@ -1,0 +1,159 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:icons="clr-namespace:Material.Icons.WPF;assembly=Material.Icons.WPF">
+    <ControlTemplate x:Key="VisualTreeItem" TargetType="{x:Type TreeViewItem}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="19" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <ToggleButton x:Name="VisualTreeToggle" Focusable="False" ClickMode="Press" Width="16" Height="16" VerticalAlignment="Center"
+                          IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                <ToggleButton.Template>
+                    <ControlTemplate TargetType="{x:Type ToggleButton}">
+                        <Border Background="Transparent">
+                            <icons:MaterialIcon x:Name="Chevron" Kind="ChevronRight" Width="12" Height="12"
+                                                Foreground="{DynamicResource Appearance.Muted}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Chevron" Property="Kind" Value="ChevronDown" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </ToggleButton.Template>
+            </ToggleButton>
+            <Border x:Name="AppearanceVisualTreeSelection" Grid.Column="1" MinHeight="{TemplateBinding MinHeight}"
+                    Padding="{TemplateBinding Padding}" Background="Transparent" CornerRadius="4" SnapsToDevicePixels="True">
+                <Grid>
+                    <Border x:Name="SelectionPill" Width="3" Height="14" Margin="-5,0,0,0" CornerRadius="1.5"
+                            HorizontalAlignment="Left" VerticalAlignment="Center"
+                            Background="{DynamicResource Appearance.Focus}" Visibility="Collapsed" />
+                    <ContentPresenter x:Name="PART_Header" ContentSource="Header" VerticalAlignment="Center"
+                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                </Grid>
+            </Border>
+            <ItemsPresenter x:Name="ItemsHost" Grid.Row="1" Grid.Column="1" Visibility="Collapsed" />
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="HasItems" Value="False">
+                <Setter TargetName="VisualTreeToggle" Property="Visibility" Value="Hidden" />
+            </Trigger>
+            <Trigger Property="IsExpanded" Value="True">
+                <Setter TargetName="ItemsHost" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="SelectionPill" Property="Visibility" Value="Visible" />
+                <Setter TargetName="AppearanceVisualTreeSelection" Property="Background" Value="{DynamicResource Appearance.Selected}" />
+            </Trigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="IsSelected" Value="True" />
+                    <Condition Property="Selector.IsSelectionActive" Value="False" />
+                </MultiTrigger.Conditions>
+                <Setter TargetName="AppearanceVisualTreeSelection" Property="Background" Value="{DynamicResource TreeViewItem.Selected.Inactive.Background}" />
+            </MultiTrigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="PART_Header" Property="TextElement.Foreground" Value="{DynamicResource ABrush.Foreground.Disabled}" />
+                <Setter TargetName="SelectionPill" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <ControlTemplate x:Key="VisualListItem" TargetType="{x:Type ListBoxItem}">
+        <Border x:Name="AppearanceVisualListSelection" CornerRadius="4" Background="Transparent">
+            <Grid>
+                <Border x:Name="AppearanceVisualListSelectionPill" Width="3" Height="14" CornerRadius="1.5"
+                        HorizontalAlignment="Left" VerticalAlignment="Center" Margin="4,0,0,0"
+                        Background="{DynamicResource Appearance.Focus}" Visibility="Collapsed" />
+                <ContentPresenter Margin="14,2,8,2" VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="AppearanceVisualListSelection" Property="Background" Value="{DynamicResource Appearance.Hover}" />
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="AppearanceVisualListSelection" Property="Background" Value="{DynamicResource Appearance.Selected}" />
+                <Setter TargetName="AppearanceVisualListSelectionPill" Property="Visibility" Value="Visible" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <ControlTemplate x:Key="VisualGroup" TargetType="{x:Type GroupBox}">
+        <DockPanel>
+            <Border x:Name="AppearanceVisualSectionHeader" DockPanel.Dock="Top" Height="28" Padding="12,0"
+                    BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Appearance.Divider}">
+                <TextBlock Text="{TemplateBinding Header}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"
+                           Foreground="{DynamicResource Appearance.Text}" />
+            </Border>
+            <ContentPresenter ContentSource="Content" />
+        </DockPanel>
+    </ControlTemplate>
+    <ControlTemplate x:Key="TextureChannel" TargetType="{x:Type RadioButton}">
+        <Border x:Name="AppearanceChannelFace" MinHeight="74" Background="{DynamicResource Appearance.Surface.Control}" CornerRadius="6">
+            <Grid>
+                <Border x:Name="ChannelPill" Width="3" Height="22" Margin="4,0,0,0" CornerRadius="1.5"
+                        HorizontalAlignment="Left" VerticalAlignment="Center" Visibility="Collapsed"
+                        Background="{DynamicResource Appearance.Focus}" />
+                <ContentPresenter Margin="14,2,4,2" VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="AppearanceChannelFace" Property="Background" Value="{DynamicResource Appearance.Hover}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="AppearanceChannelFace" Property="Background" Value="{DynamicResource Appearance.Selected}" />
+                <Setter TargetName="ChannelPill" Property="Visibility" Value="Visible" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <ControlTemplate x:Key="VisualScroll" TargetType="{x:Type ScrollViewer}">
+        <Grid ClipToBounds="True">
+            <Grid.RowDefinitions>
+                <RowDefinition />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" ContentSource="Content"
+                                    Margin="{TemplateBinding Padding}" CanContentScroll="{TemplateBinding CanContentScroll}" />
+            <ScrollBar x:Name="PART_VerticalScrollBar" Orientation="Vertical" Width="9" HorizontalAlignment="Right"
+                       Margin="0,6,2,6" Maximum="{TemplateBinding ScrollableHeight}" Value="{TemplateBinding VerticalOffset}"
+                       ViewportSize="{TemplateBinding ViewportHeight}" Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}" />
+            <ScrollBar x:Name="PART_HorizontalScrollBar" Grid.Row="1" Orientation="Horizontal" Height="9" Margin="5,0,12,2"
+                       Maximum="{TemplateBinding ScrollableWidth}" Value="{TemplateBinding HorizontalOffset}"
+                       ViewportSize="{TemplateBinding ViewportWidth}" Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}" />
+        </Grid>
+    </ControlTemplate>
+    <ControlTemplate x:Key="VisualTree" TargetType="{x:Type TreeView}">
+        <ScrollViewer x:Name="_tv_scrollviewer_" Focusable="False" Padding="3,2,12,3"
+                      Template="{StaticResource VisualScroll}" CanContentScroll="True"
+                      HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+            <ItemsPresenter />
+        </ScrollViewer>
+    </ControlTemplate>
+    <ControlTemplate x:Key="VisualList" TargetType="{x:Type ListBox}">
+        <ScrollViewer x:Name="PART_ScrollViewer" Focusable="False" Padding="0,0,12,0"
+                      Template="{StaticResource VisualScroll}" CanContentScroll="True"
+                      HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <ItemsPresenter />
+        </ScrollViewer>
+    </ControlTemplate>
+    <ControlTemplate x:Key="VisualSearch" TargetType="{x:Type TextBox}">
+        <Border Background="{DynamicResource Appearance.Surface.Control}" CornerRadius="5">
+            <Grid>
+                <ContentPresenter x:Name="Placeholder" Margin="8,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                  Content="{Binding Watermark, RelativeSource={RelativeSource TemplatedParent}}"
+                                  TextElement.Foreground="{DynamicResource Appearance.Muted}" Visibility="Collapsed" />
+                <ScrollViewer x:Name="PART_ContentHost" Margin="8,0" VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="Text" Value="">
+                <Setter TargetName="Placeholder" Property="Visibility" Value="Visible" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+</ResourceDictionary>

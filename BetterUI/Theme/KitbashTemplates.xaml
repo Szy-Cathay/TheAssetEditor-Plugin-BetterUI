@@ -1,0 +1,354 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:theme="clr-namespace:Editors.Appearance.Theme"
+                    xmlns:icons="clr-namespace:Material.Icons.WPF;assembly=Material.Icons.WPF">
+    <ControlTemplate x:Key="ToolButton" TargetType="{x:Type ButtonBase}">
+        <Border x:Name="Chrome" CornerRadius="4" Background="{TemplateBinding Background}"
+                Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+            <ContentPresenter x:Name="Glyph" HorizontalAlignment="Center" VerticalAlignment="Center"
+                              RecognizesAccessKey="True" />
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Appearance.Hover}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Appearance.Pressed}" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Appearance.Hover}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Glyph" Property="Opacity" Value="0.32" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="ToolSwitch" TargetType="{x:Type ToggleButton}">
+        <Border x:Name="Chrome" CornerRadius="4" Background="Transparent" Padding="{TemplateBinding Padding}"
+                SnapsToDevicePixels="True">
+            <ContentPresenter x:Name="Glyph" HorizontalAlignment="Center" VerticalAlignment="Center"
+                              RecognizesAccessKey="True" />
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Appearance.Selected}" />
+                <Setter Property="Foreground" Value="{DynamicResource Appearance.Focus}" />
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Appearance.Hover}" />
+            </Trigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="IsMouseOver" Value="True" />
+                    <Condition Property="IsChecked" Value="True" />
+                </MultiTrigger.Conditions>
+                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Appearance.Pressed}" />
+            </MultiTrigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Appearance.Hover}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Glyph" Property="Opacity" Value="0.32" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="ToolBand" TargetType="{x:Type ToolBar}">
+        <DockPanel Margin="{TemplateBinding Padding}" Background="Transparent" KeyboardNavigation.TabNavigation="Local">
+            <Grid x:Name="OverflowSlot" DockPanel.Dock="Right" Visibility="Collapsed">
+                <ToggleButton Width="24" Height="24" Background="Transparent" Template="{StaticResource ToolSwitch}"
+                              IsChecked="{Binding IsOverflowOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                    <icons:MaterialIcon Kind="ChevronDown" Width="15" Height="15" />
+                </ToggleButton>
+                <Popup x:Name="OverflowPopup" IsOpen="{Binding IsOverflowOpen, RelativeSource={RelativeSource TemplatedParent}}"
+                       Placement="Bottom" StaysOpen="False" AllowsTransparency="True" Focusable="False">
+                    <Border Padding="4" Background="{DynamicResource Appearance.Surface.Flyout}" CornerRadius="4"
+                            BorderBrush="{DynamicResource Appearance.Divider}" BorderThickness="1">
+                        <ToolBarOverflowPanel x:Name="PART_ToolBarOverflowPanel" WrapWidth="240" Focusable="True"
+                                              KeyboardNavigation.TabNavigation="Cycle" />
+                    </Border>
+                </Popup>
+            </Grid>
+            <ToolBarPanel x:Name="PART_ToolBarPanel" IsItemsHost="True" SnapsToDevicePixels="True" />
+        </DockPanel>
+        <ControlTemplate.Triggers>
+            <Trigger Property="HasOverflowItems" Value="True">
+                <Setter TargetName="OverflowSlot" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="Orientation" Value="Vertical">
+                <Setter TargetName="OverflowSlot" Property="DockPanel.Dock" Value="Bottom" />
+                <Setter TargetName="OverflowPopup" Property="Placement" Value="Right" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="ToolbarMenuHeader" TargetType="{x:Type MenuItem}">
+        <Grid SnapsToDevicePixels="True">
+            <Border x:Name="Chrome" Background="{TemplateBinding Background}" CornerRadius="4"
+                    Padding="{TemplateBinding Padding}">
+                <ContentPresenter ContentSource="Header" VerticalAlignment="Center" RecognizesAccessKey="True"
+                                  TextElement.Foreground="{DynamicResource Appearance.Text}" />
+            </Border>
+            <Popup x:Name="PART_Popup" AllowsTransparency="True" Focusable="False" Placement="Bottom" VerticalOffset="2"
+                   IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}">
+                <Border x:Name="SubMenuBorder" BorderBrush="{DynamicResource Appearance.Divider}" BorderThickness="1"
+                        CornerRadius="4" Padding="3" Background="{DynamicResource Appearance.Surface.Flyout}">
+                    <ScrollViewer Style="{DynamicResource {ComponentResourceKey ResourceId=MenuScrollViewer, TypeInTargetAssembly={x:Type FrameworkElement}}}">
+                        <ItemsPresenter Grid.IsSharedSizeScope="True" KeyboardNavigation.DirectionalNavigation="Cycle"
+                                        KeyboardNavigation.TabNavigation="Cycle" />
+                    </ScrollViewer>
+                </Border>
+            </Popup>
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Appearance.Hover}" />
+            </Trigger>
+            <Trigger Property="IsHighlighted" Value="True">
+                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Appearance.Hover}" />
+            </Trigger>
+            <Trigger Property="IsSubmenuOpen" Value="True">
+                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Appearance.Hover}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Chrome" Property="Background" Value="Transparent" />
+                <Setter TargetName="Chrome" Property="Opacity" Value="0.48" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="ToolbarVerticalRule" TargetType="{x:Type Separator}">
+        <Border Width="1" Height="15" Background="{DynamicResource Appearance.Divider}" />
+    </ControlTemplate>
+    <ControlTemplate x:Key="ToolbarHorizontalRule" TargetType="{x:Type Separator}">
+        <Border Width="18" Height="1" Background="{DynamicResource Appearance.Divider}" />
+    </ControlTemplate>
+
+    <DataTemplate x:Key="FieldLabel">
+        <TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="{DynamicResource Appearance.Muted}" />
+    </DataTemplate>
+    <theme:TexturePathPlaceholder x:Key="TexturePathPlaceholder" />
+    <ControlTemplate x:Key="FieldInput" TargetType="{x:Type TextBox}">
+        <Border x:Name="Chrome" CornerRadius="4"
+                Background="{DynamicResource Appearance.Surface.Control}">
+            <Grid>
+                <ScrollViewer x:Name="PART_ContentHost" Padding="0" Focusable="False" />
+                <TextBlock Margin="{TemplateBinding Padding}" Text="{TemplateBinding Tag}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           IsHitTestVisible="False" Foreground="{DynamicResource Appearance.Muted}">
+                    <TextBlock.Visibility>
+                        <MultiBinding Converter="{StaticResource TexturePathPlaceholder}">
+                            <Binding RelativeSource="{RelativeSource TemplatedParent}" />
+                            <Binding Path="Text" RelativeSource="{RelativeSource TemplatedParent}" />
+                            <Binding Path="DataContext" RelativeSource="{RelativeSource TemplatedParent}" />
+                            <Binding Path="(Validation.HasError)" RelativeSource="{RelativeSource TemplatedParent}" />
+                            <Binding Path="IsKeyboardFocusWithin" RelativeSource="{RelativeSource TemplatedParent}" />
+                        </MultiBinding>
+                    </TextBlock.Visibility>
+                </TextBlock>
+            </Grid>
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Appearance.Hover}" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Appearance.Hover}" />
+            </Trigger>
+            <Trigger Property="Validation.HasError" Value="True">
+                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource Appearance.Danger}" />
+                <Setter TargetName="Chrome" Property="BorderThickness" Value="1" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="InspectorLayout" TargetType="{x:Type UserControl}">
+        <Grid x:Name="AppearanceKitbashInspectorLayout">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <ContentPresenter x:Name="AppearanceKitbashInspectorTabHost" Content="{TemplateBinding Tag}" />
+            <ContentPresenter x:Name="AppearanceKitbashInspectorBodyHost" Grid.Row="1" ContentSource="Content" />
+        </Grid>
+    </ControlTemplate>
+    <ControlTemplate x:Key="InspectorTabs" TargetType="{x:Type TabControl}">
+        <Border MinHeight="30" Padding="12,2" BorderThickness="0,0,0,1"
+                Background="{DynamicResource Appearance.Surface.Panel}" BorderBrush="{DynamicResource Appearance.Divider}">
+            <ScrollViewer x:Name="AppearanceInspectorTabScroll" Focusable="False" CanContentScroll="False"
+                          HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+                <StackPanel IsItemsHost="True" Orientation="Horizontal" KeyboardNavigation.TabNavigation="Once"
+                            KeyboardNavigation.DirectionalNavigation="Cycle" VerticalAlignment="Center" />
+            </ScrollViewer>
+        </Border>
+    </ControlTemplate>
+    <Style x:Key="InspectorTab" TargetType="{x:Type TabItem}">
+        <Setter Property="Foreground" Value="{DynamicResource Appearance.Muted}" />
+        <Setter Property="FontSize" Value="{DynamicResource Appearance.TextSize}" />
+        <Setter Property="Padding" Value="9,3" />
+        <Setter Property="Margin" Value="0,0,3,0" />
+        <Setter Property="MinHeight" Value="23" />
+        <Setter Property="FocusVisualStyle" Value="{DynamicResource AppearanceKeyboardFocusVisual}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type TabItem}">
+                    <Border x:Name="Face" Background="Transparent" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter ContentSource="Header" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Face" Property="Background" Value="{DynamicResource Appearance.Hover}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Face" Property="Background" Value="{DynamicResource Appearance.Selected}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Appearance.Text}" />
+                            <Setter Property="FontWeight" Value="SemiBold" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <ControlTemplate x:Key="OpenFieldSection" TargetType="{x:Type Expander}">
+        <ContentPresenter ContentSource="Content" />
+    </ControlTemplate>
+    <ControlTemplate x:Key="FieldSection" TargetType="{x:Type Expander}">
+        <Border x:Name="AppearanceSectionCard" CornerRadius="8" BorderThickness="1" SnapsToDevicePixels="True"
+                Background="{DynamicResource Appearance.Surface.Card}" BorderBrush="{DynamicResource Appearance.Divider}">
+            <DockPanel>
+                <ToggleButton x:Name="HeaderSite" DockPanel.Dock="Top" MinHeight="24"
+                              FocusVisualStyle="{DynamicResource AppearanceKeyboardFocusVisual}"
+                              IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                              Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}">
+                    <ToggleButton.Template>
+                        <ControlTemplate TargetType="{x:Type ToggleButton}">
+                            <DockPanel SnapsToDevicePixels="True">
+                                <Border x:Name="HeaderDivider" DockPanel.Dock="Bottom" Height="1" Visibility="Collapsed"
+                                        Background="{DynamicResource Appearance.Divider}" />
+                                <Border x:Name="Surface" CornerRadius="7" Background="Transparent" Padding="10,7">
+                                    <DockPanel>
+                                        <icons:MaterialIcon x:Name="Arrow" DockPanel.Dock="Right" Kind="ChevronRight" Width="14" Height="14"
+                                                            Foreground="{DynamicResource Appearance.Muted}" />
+                                        <ContentPresenter VerticalAlignment="Center" TextElement.FontWeight="SemiBold"
+                                                          TextElement.Foreground="{DynamicResource Appearance.Text}" />
+                                    </DockPanel>
+                                </Border>
+                            </DockPanel>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Arrow" Property="Kind" Value="ChevronDown" />
+                                    <Setter TargetName="HeaderDivider" Property="Visibility" Value="Visible" />
+                                    <Setter TargetName="Surface" Property="CornerRadius" Value="7,7,0,0" />
+                                </Trigger>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Surface" Property="Background" Value="{DynamicResource Appearance.Hover}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </ToggleButton.Template>
+                </ToggleButton>
+                <ContentPresenter x:Name="ExpandSite" Margin="10,8,10,10" ContentSource="Content" Visibility="Collapsed" />
+            </DockPanel>
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsExpanded" Value="True">
+                <Setter TargetName="ExpandSite" Property="Visibility" Value="Visible" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="AnimationBar" TargetType="{x:Type ToggleButton}">
+        <Border x:Name="Chrome" Height="26" Background="{DynamicResource Appearance.Surface.Panel}"
+                BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Appearance.Divider}" Padding="12,0">
+            <Grid>
+                <ContentPresenter x:Name="AnimationTitle" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <icons:MaterialIcon x:Name="Arrow" HorizontalAlignment="Right" VerticalAlignment="Center" Kind="ChevronDown"
+                                    Width="15" Height="15" Foreground="{DynamicResource Appearance.Muted}" />
+            </Grid>
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Arrow" Property="Kind" Value="ChevronUp" />
+                <Setter TargetName="Arrow" Property="Foreground" Value="{DynamicResource Appearance.Focus}" />
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Appearance.Hover}" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <ControlTemplate x:Key="AnimationProgress" TargetType="{x:Type ProgressBar}">
+        <Grid>
+            <Border x:Name="PART_Track" Background="{DynamicResource Appearance.Surface.Control}" CornerRadius="2" />
+            <Border x:Name="PART_Indicator" Background="{DynamicResource Appearance.Focus}" CornerRadius="2" HorizontalAlignment="Left" />
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="Maximum" Value="0">
+                <Setter TargetName="PART_Indicator" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <ControlTemplate x:Key="AnimationSelectorGroup" TargetType="{x:Type GroupBox}">
+        <ContentPresenter />
+    </ControlTemplate>
+    <ControlTemplate x:Key="AnimationTransportToggle" TargetType="{x:Type ToggleButton}">
+        <Border x:Name="Face" CornerRadius="5" Background="{DynamicResource Appearance.Surface.Control}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Face" Property="Background" Value="{DynamicResource Appearance.Hover}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Face" Property="Background" Value="{DynamicResource Appearance.Selected}" />
+                <Setter Property="Foreground" Value="{DynamicResource Appearance.Focus}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Face" Property="Opacity" Value="0.32" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <ControlTemplate x:Key="AnimationPickerButton" TargetType="{x:Type Button}">
+        <Border x:Name="Face" Background="Transparent" CornerRadius="4">
+            <ContentPresenter Content="{TemplateBinding Tag}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Face" Property="Background" Value="{DynamicResource Appearance.Hover}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Face" Property="Background" Value="{DynamicResource Appearance.Pressed}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Face" Property="Opacity" Value="0.32" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <ControlTemplate x:Key="AnimationBrowserList" TargetType="{x:Type ListView}">
+        <Border CornerRadius="6" Background="{DynamicResource Appearance.Surface.Canvas}" Padding="4"
+                BorderThickness="1" BorderBrush="{DynamicResource Appearance.Border}">
+            <ScrollViewer CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}"
+                          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <ItemsPresenter />
+            </ScrollViewer>
+        </Border>
+    </ControlTemplate>
+    <ControlTemplate x:Key="AnimationBrowserItem" TargetType="{x:Type ListViewItem}">
+        <Border x:Name="Face" Background="Transparent" CornerRadius="4">
+            <Grid>
+                <Rectangle x:Name="Pill" Fill="{DynamicResource Appearance.Focus}" Width="3" Height="14"
+                           RadiusX="1.5" RadiusY="1.5" HorizontalAlignment="Left" VerticalAlignment="Center"
+                           Margin="4,0,0,0" Visibility="Collapsed" />
+                <ContentPresenter VerticalAlignment="Center" Margin="14,0,8,0" />
+            </Grid>
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="Pill" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Face" Property="Background" Value="{DynamicResource Appearance.Hover}" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+</ResourceDictionary>

@@ -1,87 +1,37 @@
-# AssetEditor plugin template
+# BetterUI `0.1.1`
 
-A working sample plugin for [AssetEditor](https://github.com/donkeyProgramming/TheAssetEditor), to copy when starting
-your own. It adds a text editor for `.hello` files, a 3D editor, a menu, a setting and a startup task.
+[中文](README.zh.md) | **English**
 
-## Set up
+BetterUI brings Slate Dark, Paper Light, and Follow AE theme presets to AssetEditor. Open **View → BetterUI…** to preview five accent colors, three density levels, and 90%–125% font scaling. Save to keep your settings across restarts or cancel to restore the appearance active when the panel opened.
 
-Click **Use this template** at the top of this page to make your own repo. Make it public if you want to share the
-plugin.
+> [!IMPORTANT]
+> Build AssetEditor `0.79.0` from the pinned `TheAssetEditor/` submodule at `7a2d8056a60e6cc7c35b9db5896d3c112b140677` (`net10.0-windows`). The official `v0.79` release predates support for external folder plugins. [Pinned host source](https://github.com/donkeyProgramming/TheAssetEditor/tree/7a2d8056a60e6cc7c35b9db5896d3c112b140677) · [Official v0.79 release](https://github.com/donkeyProgramming/TheAssetEditor/releases/tag/v0.79)
 
-You need Windows, [Git](https://git-scm.com) and the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+## Coverage
 
-AssetEditor's source comes along as a submodule, because plugins are built against it. Some of its files have long
-names, so let Git use long paths first:
+| Area | Highlights |
+| --- | --- |
+| MainWindow | 32 DIP custom titlebar, 24 DIP status bar, rounded Pack File Explorer, and seamless active-tab workspace accent frame preserving drag, close, middle-click, and context menus. |
+| Kitbasher | Flat monochrome tool bands, unified Scene Outliner card, Mesh / Material / Animation (and Weight) inspector tabs, and a compact collapsible animation bar with editable texture paths and full-path tooltips. |
+| Batch 1 Animation Editors | Super View, Keyframe Editor, Rider Animation Editor, Animation Retarget Tool, and Skeleton Editor share floating rounded cards, workflow-focused tabs, clean META attributes, and a unified animation bar. |
+| Batch 2 Visual & 3D Editors | BMD, CSC, VFX, Texture Preview, and TWUI with floating rounded cards, Kitbasher-aligned flat monochrome top toolbars, 39 DIP left vertical tool rails for BMD/CSC (preserving CSC's 242×258 Porthole & timeline), and 5-channel Texture Preview. (TWUI editor registration is debug-only in upstream AE.) |
+| Batch 3A Document, Audio & Music Editors | Text / XML / VariantMesh Editor (standalone & embedded), Animation Pack Editor, Meta Editor, Audio Editor & Audio Explorer (with compact menus & waveform transport bar), Campaign Animation Set Editor, Music Project & Music Script Viewer, and Animation Batch Exporter. |
+| Batch 3B Standalone Dialogs | Settings (General & Plugins tabs), Kitbasher Save Dialog, Import & Export Dialogs, MeshFitter / ReRigging / BoneMapping Windows, Pack File Browser / Save / New Pack, Text Input, Selection List, Photo Studio, Pin Tool, Render Settings, and New MetaData Entry. |
 
-```
-git config --global core.longpaths true
-git clone --recurse-submodules --shallow-submodules <your repo's address>
-```
+Floating cards are separated by 7 DIP transparent resize gutters whose hover/drag highlight tapers smoothly in both thickness and opacity along the rounded corners. Mouse interaction uses subtle surface/icon feedback while keyboard navigation displays a crisp focus ring; native host validation remains intact. Clicking **Restore Native AssetEditor UI** immediately reverts the current session and saves the disabled state when allowed by the host.
 
-If you already cloned without the submodule, run `git submodule update --init --depth 1`.
+## Download, Install & Rollback
 
-## Try it
+The plugin ID is `better-ui`. The host supplies all runtime dependencies (`dependsOn: []`). The release archive is `better-ui-0.1.1.zip`, with `plugin.json`, `BetterUI.dll`, `BetterUI.deps.json`, and `BetterUI.pdb` at the ZIP root. [GitHub Releases](https://github.com/Szy-Cathay/TheAssetEditor-Plugin-BetterUI/releases) · [AssetEditor plugin directory](https://theasseteditorgroup.github.io/TheAssetEditor-Plugins/)
 
-Run `run.cmd`. It builds AssetEditor and the plugin, then starts AssetEditor with the plugin loaded. The first build
-takes a few minutes. The two editors are under **Tools**, and **Settings > Plugins** lists the plugin.
+1. Build the pinned AssetEditor host and close running instances. [Build instructions (中文)](TECHNICAL.md#依赖与本地重建)
+2. When updating BetterUI, back up the existing `better-ui` folder and move it out of the plugin directory. Extract the archive into `%USERPROFILE%\AssetEditor\Plugins\better-ui\` so `plugin.json` and `BetterUI.dll` sit side by side.
+3. Start AssetEditor, verify `BetterUI` `0.1.1` in **Settings → Plugins**, and open **View → BetterUI…**.
 
-Close AssetEditor before you build again, because it keeps the plugin's DLL open.
+To roll back, close AssetEditor, move `better-ui` out of the plugin directory, and restore a compatible backup if needed. You can also disable BetterUI in **Settings → Plugins** and restart.
 
-To run the tests: `dotnet test HelloEditor.sln`
+## Development
 
-## Make it yours
+Clone with submodules and run `run.cmd` to build the host and `BetterUI.sln` and launch AssetEditor with `DevPlugins\better-ui\`. [Source repository](https://github.com/Szy-Cathay/TheAssetEditor-Plugin-BetterUI) · [Technical guide (中文)](TECHNICAL.md)
 
-1. Rename the `HelloEditor` and `Test.HelloEditor` folders and projects, the solution, and the namespaces. The DLL is
-   named after the project, and two plugins with the same DLL name can't load together, so pick a distinctive name.
-2. Set the id, name, description, author and version in the `.csproj`. The id must match the one in `HelloPlugin.cs`,
-   and no other plugin may use it. Don't change it once people have your plugin.
-3. Change the editor ids in `HelloPlugin.cs`, and the matching keys in the `Language_*.json` files.
-4. Remove the parts you don't need.
-5. Put your name in `LICENSE`.
-
-What each part does, and what else a plugin can add, is in AssetEditor's
-[plugin developer guide](https://github.com/donkeyProgramming/TheAssetEditor/blob/master/AiDocumentation/plugin-developer-guide.md).
-
-## Publish a release
-
-GitHub builds and tests the plugin each time you push to `main`. To publish a version:
-
-1. Set `Version` in the `.csproj`, commit it and push it.
-2. Push a tag for that version, with a `v` in front:
-
-```
-git tag v1.2.0
-git push origin v1.2.0
-```
-
-A few minutes later, your repo has a release with the plugin as a zip. If the build or a test fails, or the tag doesn't
-match `Version`, nothing is published, and the **Actions** tab says why.
-
-To install it, people unzip it into `%USERPROFILE%\AssetEditor\Plugins\<plugin id>\`, so that `plugin.json` is directly
-in that folder, and restart AssetEditor.
-
-Once a version is out, don't replace its files. Publish a new version instead.
-
-## Get it listed
-
-To add your plugin to the [plugin list](https://theasseteditorgroup.github.io/TheAssetEditor-Plugins/), open one pull
-request on [TheAssetEditor-Plugins](https://github.com/TheAssetEditorGroup/TheAssetEditor-Plugins#add-your-plugin). The
-list finds your later releases by itself.
-
-## When a new AssetEditor comes out
-
-AssetEditor's code changes between releases, so plugins usually need a rebuild for each one. In your repo, go to
-**Actions > Update AssetEditor > Run workflow**. It moves the submodule to the newest AssetEditor release on a new
-branch, builds and tests the plugin, and opens a pull request with the result.
-
-GitHub doesn't let workflows open pull requests by default. Either turn on **Settings > Actions > General > Allow GitHub
-Actions to create and approve pull requests**, or use the link that the finished run shows.
-
-Passing the tests doesn't prove that the plugin works, so try it before you merge and publish a new version:
-
-```
-git fetch
-git switch asseteditor-<release tag>
-git submodule update --init --depth 1
-run.cmd
-```
+BetterUI is available under the MIT License. [LICENSE](LICENSE)

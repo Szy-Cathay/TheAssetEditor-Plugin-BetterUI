@@ -1,8 +1,8 @@
 # BetterUI 技术手册
 
-BetterUI `0.1.1` 是 AssetEditor 的外部 WPF 插件，ID 为 `better-ui`，入口程序集为 `BetterUI.dll`，采用 MIT 许可证。 [源码仓库](https://github.com/Szy-Cathay/TheAssetEditor-Plugin-BetterUI) · [LICENSE](LICENSE) · [AssetEditor 插件列表](https://theasseteditorgroup.github.io/TheAssetEditor-Plugins/)
+BetterUI `0.1.2` 是 AssetEditor 的外部 WPF 插件，ID 为 `better-ui`，入口程序集为 `BetterUI.dll`，采用 MIT 许可证。 [源码仓库](https://github.com/Szy-Cathay/TheAssetEditor-Plugin-BetterUI) · [LICENSE](LICENSE) · [AssetEditor 插件列表](https://theasseteditorgroup.github.io/TheAssetEditor-Plugins/)
 
-> 宿主基线为 `TheAssetEditor/` 子模块提交 `7a2d8056a60e6cc7c35b9db5896d3c112b140677`，工程版本 `0.79.0`，目标 `net10.0-windows`。官方 `v0.79` 发布早于外部文件夹插件加载功能。 [宿主源码](https://github.com/donkeyProgramming/TheAssetEditor/tree/7a2d8056a60e6cc7c35b9db5896d3c112b140677) · [官方 v0.79 发布](https://github.com/donkeyProgramming/TheAssetEditor/releases/tag/v0.79)
+> 宿主基线为 `TheAssetEditor/` 子模块提交 `4aa7e9316b127d348bf1a63e47d18955fbc5a920`，工程版本 `0.79.0`，目标 `net10.0-windows`。官方 `v0.79` 发布早于外部文件夹插件加载功能。 [宿主源码](https://github.com/donkeyProgramming/TheAssetEditor/tree/4aa7e9316b127d348bf1a63e47d18955fbc5a920) · [官方 v0.79 发布](https://github.com/donkeyProgramming/TheAssetEditor/releases/tag/v0.79)
 
 ## 最终需求与实现
 
@@ -236,7 +236,7 @@ BetterUI 是 ID 为 `better-ui` 的外部 WPF 插件。它在当前 WPF 进程�
 | `Batch3AEditorControls.cs` | 文档表格、列表、树、代码区、内页及滚动控件模板和可恢复样式。 |
 | `Batch3AEditorAudio.cs` | 音频菜单、卡片、搜索及工具行、Sound Engine 传输和时间排版。 |
 | `CodeEditorStyles.cs` | 将 AvalonEdit 可见运行着色及相关模板接入主题，在停用时撤销。 |
-| `StandaloneDialogStyles.cs` | 精确匹配 17 个独立窗口，重用现有控件，对设置、LOD、导入导出、骨骼、Pack 与通用对话框布置卡片和动作。 |
+| `StandaloneDialogStyles.cs` | 精确匹配 18 个独立窗口，重用现有控件，对设置、About、LOD、导入导出、骨骼、Pack 与通用对话框布置卡片和动作。 |
 
 ### `Test.BetterUI/` 文件清单
 
@@ -248,6 +248,7 @@ BetterUI 是 ID 为 `better-ui` 的外部 WPF 插件。它在当前 WPF 进程�
 | `LayoutEditsTests.cs` | 本地动态资源原表达式、变更后的重新求值、子项位置和原绑定。 |
 | `PluginManifestTests.cs` | 输出目录清单与程序集和宿主版本一致、三语键等价。 |
 | `RealHostAppearanceTests.cs` | 运行真宿主样板、Batch 1、Batch 2、Batch 2 实时打开、Batch 3A 和 Batch 3B，核对报告与诊断。 |
+| `SettingsDialogStyleTests.cs` | 验证新版双标签、旧版单页和未知 Plugins 结构，以及启停后控件、绑定与父级的恢复。 |
 | `SplitterEdgeTests.cs` | 四向外圆／内椭圆、切点、透明衰减与方角处理。 |
 | `ThemeTests.cs` | 主题字典、静态画刷和样式恢复、跟随 AE、可编辑控件部件、组合框与 AvalonEdit、按键和密度。 |
 | `WorkspaceAccentRuleTests.cs` | 描边宽度在分隔线位置和 DPI 下的量化、满宽和临时坐标夹取。 |
@@ -260,10 +261,11 @@ BetterUI 是 ID 为 `better-ui` 的外部 WPF 插件。它在当前 WPF 进程�
 | `Program.cs` | STA 入口、实际 AE 服务和语言装配、模式选择、Capture、报告及图集索引，记录包内实际加载哈希。 |
 | `BatchAnimationEditors.cs` | 五类动画编辑器离屏场景和播放、骨骼栏、布局及原生恢复断言。 |
 | `BatchDocumentEditors.cs` | 九个文档工具的场景、工具泡、数据绑定、留白校验与图集组合。 |
-| `BatchStandaloneDialogs.cs` | 两项 3A 修整、17 个独立窗口与 `DialogLayoutSnapshot`，在窗口打开前后启用、停用并恢复。 |
+| `BatchStandaloneDialogs.cs` | 两项 3A 修整、独立窗口渲染及 `DialogLayoutSnapshot`，在窗口打开前后启用、停用并恢复。 |
 | `BatchVisualEditors.cs` | BMD、CSC、VFX、贴图、TWUI 场景，核对视口、工具轨、Popups、Tab 切换和原生命令。 |
 | `CaptureSurface.cs` | 离屏窗口、Dispatcher 帧、1600×900 样图、192 DPI 特写、真实 D3D 像素与 Popup 合成。 |
 | `DialogCases.cs` | 枚举实际宿主窗口类型，按构造参数准备依赖并识别已知 Win32 模态入口。 |
+| `PluginBrowserFixture.cs` | 为 Browse 提供固定 HTTP 响应和独立的插件、待处理变更及缓存路径。 |
 | `DocumentEditorFixtures.cs` | 装入文本、动画包、META、音频、Campaign、音乐数据及导出 Pack。 |
 | `EditorFixtures.cs` | 注册样例 Pack／RMV、动画、材质、贴图及各编辑器数据。 |
 | `LayoutAudit.cs` | 量测与几何门禁、Pack 状态对比、`BindingTrace` 收集绑定错误。 |
@@ -307,7 +309,8 @@ BetterUI 是 ID 为 `better-ui` 的外部 WPF 插件。它在当前 WPF 进程�
 | `MusicProjectEditorView.xaml` | 空态提示局部样式仅控制可见性，子视图随加载状态惰性生成。 | 保留空态可见逻辑并补主题色，同样检查已载入的嵌入视图与 Build。 |
 | `MusicDatEditorView.xaml` | 原上下数据表和右侧代码 Tab 具有各自滚动与源绑定。 | 保留 Tab、函数、选择和原布局槽，检查表头、伪代码、指令与免责声明。 |
 | `AnimationBatchExportView.xaml` | 原 Pack 组与输出命令在同一短表单，宿主通过绑定决定候选与当前项限制。 | 保留清单组、ComboBox 和原按钮，以星号／自动行重排；测试多 Pack 清单、底栏位置和还原。 |
-| `SettingsWindow`／`SettingsView.xaml` | 外窗口第一层是 SettingsView，标签直接在 `UserControl.Content`。页面网格有原分隔、滚动面和插件 DataGrid。 | 直接从宿主内容取得 TabControl，核对两页、常规分组、Details、滚动和原保存。 |
+| `SettingsWindow`／`SettingsView.xaml` | SettingsView 的外层为 General／Plugins，Plugins 内为 Installed／Browse。两页使用各自的原生表格与可滚动详情，底部共用待重启变更区。 | 通过 `PluginList`、`PluginBrowser` 的绑定定位内页。核对两层标签、常规四分组、Save、两张表、复选框、搜索、详情和独立滚动。旧版单页走兼容路径，未知结构跳过局部样式。 |
+| `AboutWindow` | Help → About AssetEditor 使用宿主窗口框架、三项外部命令及关闭按钮。 | 按主题度量调整操作区高度，保留原命令和 Enter／Esc，核对深浅主题及关闭主题后的恢复。 |
 | `SaveDialogWindow.xaml` | DockPanel 次序决定 LOD 表、勾选与操作区；LOD 布尔列原本取系统默认模板。 | 用原 Grid 和显示器套卡，布尔列派生模板，按原索引还原，检查路径浏览、保存和取消。 |
 | `ImportWindow`／`ExportWindow` | 字段标签列与冒号分列，导入器使用原 Expander 及其内容，导出器设置由 ContentControl 生成。 | 保留字段和选项宿主，仅调整可见布局、原设置内容和主按钮。验证实际 PNG 导入器和空设置的 DDS 导出器。 |
 | `BoneMappingView.xaml` 及四个宿主窗口 | MeshFitter、ReRigging、CommonControls 和 AnimationReTarget 窗口共享此树。左树项绑定的 `BoolToColour_white_gray` 固定白／灰，原标题带下划线。CommonControls 窗口原为系统边框。 | 通过命名绑定定位源树，保留 `Children`、映射索引和已使用筛选，改用动态正文／次要文字。CustomWindowStyle、原按钮、`Result` 和 `ApplySettings` 需分别验证。 |
@@ -329,21 +332,21 @@ dotnet build BetterUI.sln --configuration Release -clp:ErrorsOnly
 dotnet test BetterUI.sln --configuration Release --no-build
 ```
 
-`BetterUI.sln` 只包含插件和 `Test.BetterUI`。默认测试运行 51 项常规用例。宿主还原生成的 `TheAssetEditor/AssetEditor/obj/project.assets.json` 供 `Plugin.props` 判断哪些依赖由宿主提供。宿主的 MonoGame 构建任务会从子模块的 `GameWorld/ContentProject/.config/dotnet-tools.json` 还原内容构建工具。 [CR 共享构建工作流](https://github.com/TheAssetEditorGroup/TheAssetEditor-Plugins/blob/main/.github/workflows/build-plugin.yml)
+`BetterUI.sln` 只包含插件和 `Test.BetterUI`。默认测试包含设置布局回归用例。宿主还原生成的 `TheAssetEditor/AssetEditor/obj/project.assets.json` 供 `Plugin.props` 判断哪些依赖由宿主提供。宿主的 MonoGame 构建任务会从子模块的 `GameWorld/ContentProject/.config/dotnet-tools.json` 还原内容构建工具。 [CR 共享构建工作流](https://github.com/TheAssetEditorGroup/TheAssetEditor-Plugins/blob/main/.github/workflows/build-plugin.yml)
 
 ### CI 产物与安装
 
-Release 构建将插件镜像到 `DevPlugins/better-ui/`。共享工作流将该目录的内容压缩到 `package/better-ui-0.1.1.zip`，并在 ZIP 旁放置独立的 `package/plugin.json`。ZIP 根目录有 `plugin.json`、`BetterUI.dll`、`BetterUI.deps.json` 和 `BetterUI.pdb`，ZIP 内外清单内容相同。市场校验以清单中的数值版本匹配发布标签 `v0.1.1`。 [CR 市场校验器](https://github.com/TheAssetEditorGroup/TheAssetEditor-Plugins/blob/main/tools/plugin_list.py)
+Release 构建将插件镜像到 `DevPlugins/better-ui/`。共享工作流将该目录的内容压缩到 `package/better-ui-0.1.2.zip`，并在 ZIP 旁放置独立的 `package/plugin.json`。ZIP 根目录有 `plugin.json`、`BetterUI.dll`、`BetterUI.deps.json` 和 `BetterUI.pdb`，ZIP 内外清单内容相同。市场校验以清单中的数值版本匹配发布标签 `v0.1.2`。 [CR 市场校验器](https://github.com/TheAssetEditorGroup/TheAssetEditor-Plugins/blob/main/tools/plugin_list.py)
 
 可用相同的布局生成本地 QA 包。
 
 ```powershell
 New-Item -ItemType Directory -Path package -Force | Out-Null
-Compress-Archive -Path 'DevPlugins/better-ui/*' -DestinationPath 'package/better-ui-0.1.1.zip' -Force
+Compress-Archive -Path 'DevPlugins/better-ui/*' -DestinationPath 'package/better-ui-0.1.2.zip' -Force
 Copy-Item -LiteralPath 'DevPlugins/better-ui/plugin.json' -Destination 'package/plugin.json'
 ```
 
-手动安装时，将 ZIP 解压到 `%USERPROFILE%\AssetEditor\Plugins\better-ui\`，确认 `plugin.json` 和 `BetterUI.dll` 同级。开发时运行 `run.cmd`，它构建 Debug 宿主和解决方案，给启动的宿主设置 `ASSETEDITOR_PLUGIN_PATHS` 指向 `DevPlugins`。在 **设置 → 插件** 核对实际加载的版本与路径，再打开 **视图 → 更好的UI…**。 [用户安装与回退](README.zh.md#下载安装与回退)
+手动安装时，将 ZIP 解压到 `%USERPROFILE%\AssetEditor\Plugins\better-ui\`，确认 `plugin.json` 和 `BetterUI.dll` 同级，也可在 **设置 → 插件 → 浏览** 选择 ZIP 并重启。开发时运行 `run.cmd`，它构建 Debug 宿主和解决方案，给启动的宿主设置 `ASSETEDITOR_PLUGIN_PATHS` 指向 `DevPlugins`。在 **设置 → 插件 → 已安装** 核对实际加载的版本与路径，再打开 **视图 → 更好的UI…**。 [用户安装与回退](README.zh.md#下载安装与回退)
 
 ### 显式真实宿主测试
 
@@ -356,9 +359,13 @@ dotnet build Test.BetterUI.Renderer/Test.BetterUI.Renderer.csproj --configuratio
 dotnet test BetterUI.sln --configuration Release --no-build --filter 'FullyQualifiedName~RealHostAppearanceTests'
 ```
 
+如需在子模块外构建，将同一提交的宿主源码放到 `.local/` 下，直接构建该副本的宿主工程，并在 BetterUI 和渲染器的构建命令中加入 `-p:AssetEditorDir=<副本绝对路径>/`。真实宿主测试从构建元数据读取宿主输出和插件仓库的位置。Browse 用例只使用当前运行输出目录下的夹具，验证目录加载、搜索无匹配、故障恢复、待重启项及切页回访。
+
+`report.json` 的 `HostToolkit` 记录渲染器实际加载的 Toolkit 程序集。验收 `4aa7e931` 的音频数字输入控件时，核对该字段为 `DotNetProjects.Wpf.Extended.Toolkit`，并检查深浅主题下的输入前景、底色及增减按钮。
+
 ### 使用包内 DLL 做离屏回读
 
-`scripts/render-views.ps1` 默认读取 `package/better-ui-0.1.1.zip`，也可用 `-PackagePath` 指定 ZIP。脚本核对 ZIP 清单和入口程序集，对比包内、默认 Release 输出及渲染器实际加载的 DLL。渲染器已有 Release 构建时可传 `-NoBuild`。
+`scripts/render-views.ps1` 默认读取 `package/better-ui-0.1.2.zip`，也可用 `-PackagePath` 指定 ZIP。脚本核对 ZIP 清单和入口程序集，对比包内、默认 Release 输出及渲染器实际加载的 DLL。渲染器已有 Release 构建时可传 `-NoBuild`。
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\render-views.ps1 -Showcase -NoBuild -TimeoutSeconds 240
@@ -371,7 +378,7 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\render-v
 | `-Batch1` | 五个动画入口、骨骼上下布局、META 属性、动画搬运和播放。写入 `batch1/<运行编号>/views/`。 |
 | `-Batch2` | BMD、CSC、VFX、贴图、TWUI 实际类型及高 DPI 特写。写入 `batch2-v1/<运行编号>/views/`。 |
 | `-Batch3A` | 九个文档类编辑器、嵌入／独立文本、动画包、音频、音乐与批量导出。写入 `batch3a-v1/<运行编号>/views/`。 |
-| `-Batch3B` | 实开音频菜单、全高批量导出、设置两页、保存／导入／导出、骨骼映射、Pack 和文本输入。写入 `batch3b-v1/<运行编号>/views/`。用 `-Case CommonDialogs` 单独复查其余 7 个窗口。 |
+| `-Batch3B` | 实开音频菜单、全高批量导出、设置 General／Installed／Browse、About、保存／导入／导出、骨骼映射、Pack 和文本输入。写入 `batch3b-v2/<运行编号>/views/`。用 `-Case SettingsWindow` 渲染深浅两套共六张设置截图，用 `-Case AboutWindow` 渲染两张 About 截图，用 `-Case CommonDialogs` 复查其余 7 个窗口。 |
 | 默认全量 | 省略模式参数后扫描宿主编辑器与可离屏窗口，写入 `all-views/<运行编号>/views/`。 |
 
 每次调用选一种模式。`-Case` 可筛选该模式中的场景，例如 `-Showcase -Case Kitbash-MaterialTab`。`Test.BetterUI.Renderer` 的 `--batch2-live` 由自动化用例直接调用，覆盖已启用时的文件打开、切页和关页。所有图集写入 `.local/appearance-qa/`。`index.md` 提供图集入口，`report.json` 保存窗口诊断和运行时检查，`package.json` 保存 ZIP 及实际加载 DLL 的哈希，`images.sha256` 保存 PNG 哈希。

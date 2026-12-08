@@ -9,7 +9,7 @@ namespace Editors.Appearance.Compatibility;
 
 internal sealed class HostTheme
 {
-    public const string Baseline = "7a2d8056a60e6cc7c35b9db5896d3c112b140677";
+    public const string Baseline = "4aa7e9316b127d348bf1a63e47d18955fbc5a920";
     public static readonly Version SupportedVersion = new(0, 79, 0);
     private static readonly Lazy<BrushMap> Map = new(LoadMap);
 

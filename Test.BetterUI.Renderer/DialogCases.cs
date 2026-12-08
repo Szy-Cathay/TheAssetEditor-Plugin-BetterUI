@@ -9,6 +9,13 @@ using Shared.Core.Settings;
 
 namespace Test.Appearance.Renderer;
 
+internal enum SettingsPage
+{
+    General,
+    Installed,
+    Browse,
+}
+
 internal sealed class DialogCases(IServiceProvider services, Window owner, Assembly plugin, object theme, EditorFixtures fixtures)
 {
     public static Type[] FindWindows(Assembly plugin, string hostBin)
@@ -25,7 +32,7 @@ internal sealed class DialogCases(IServiceProvider services, Window owner, Assem
             .ToArray();
     }
 
-    public Window Create(Type type, bool pluginsTab)
+    public Window Create(Type type, SettingsPage page = SettingsPage.General)
     {
         var scope = services.CreateScope();
         try
@@ -40,12 +47,8 @@ internal sealed class DialogCases(IServiceProvider services, Window owner, Assem
             window.Owner = owner;
             if (window.DataContext == null && ModelType(type) is { } modelType)
                 window.DataContext = Resolve(modelType, provider);
-            if (pluginsTab)
-            {
-                var tabs = LogicalChild<TabControl>(window)
-                    ?? throw new InvalidOperationException("The real Settings window has no tab control.");
-                tabs.SelectedIndex = 1;
-            }
+            if (page != SettingsPage.General)
+                SelectSettingsPage(window, page);
             window.Closed += (_, _) => scope.Dispose();
             return window;
         }
@@ -54,6 +57,24 @@ internal sealed class DialogCases(IServiceProvider services, Window owner, Assem
             scope.Dispose();
             throw;
         }
+    }
+
+    internal static (TabControl Outer, TabControl Plugins) SettingsTabs(Window window)
+    {
+        var outer = LogicalChild<TabControl>(window)
+            ?? throw new InvalidOperationException("The real Settings window has no General and Plugins tabs.");
+        if (outer.Items[1] is not TabItem { Content: Grid page } ||
+            page.Children.OfType<TabControl>().SingleOrDefault() is not { } plugins)
+            throw new InvalidOperationException("The real Plugins page has no Installed and Browse tabs.");
+        return (outer, plugins);
+    }
+
+    internal static void SelectSettingsPage(Window window, SettingsPage page)
+    {
+        var (outer, plugins) = SettingsTabs(window);
+        outer.SelectedIndex = page == SettingsPage.General ? 0 : 1;
+        if (page != SettingsPage.General)
+            plugins.SelectedIndex = page == SettingsPage.Installed ? 0 : 1;
     }
 
     private Window CreateTextureDetailsWindow()

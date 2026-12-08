@@ -20,6 +20,7 @@ using Shared.GameFormats.RigidModel.MaterialHeaders;
 using System.Windows.Input;
 using System.Windows.Media;
 using AssetEditor.Services;
+using AssetEditor.Services.Plugins;
 using AssetEditor.ViewModels;
 using AssetEditor.Views;
 using Microsoft.Extensions.DependencyInjection;
@@ -94,6 +95,7 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
     private StartupTaskRegistration _startup = null!;
     private ServiceProvider _services = null!;
     private LocalizationManager _language = null!;
+    private PluginBrowserFixture _pluginBrowser = null!;
     private EditorFixtures _fixtures = null!;
     private bool _captureTexturePreview;
     private PackFile? _previewedTexture;
@@ -109,6 +111,8 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
         // Explicit roots keep the run separate from the installed plugin discovery paths.
         var config = new DependencyInjectionConfig(loadResources: false, pluginSearchPaths: [pluginBin],
             builtInPluginsFolder: Path.Combine(hostBin, "Plugins"));
+        using var pluginBrowser = new PluginBrowserFixture(output);
+        _pluginBrowser = pluginBrowser;
         var dialogs = new Mock<IStandardDialogs>();
         dialogs.Setup(item => item.DisplayBrowseDialog(It.IsAny<List<string>>()))
             .Returns((List<string> extensions) => new BrowseDialogResultFile(true,
@@ -123,6 +127,10 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
             services.AddSingleton(dialogs.Object);
             services.RemoveAll<OpenEditorCommand>();
             services.AddTransient(CreateOpenCommand);
+            services.RemoveAll<PluginInstaller>();
+            services.AddSingleton(pluginBrowser.Installer);
+            services.RemoveAll<PluginListService>();
+            services.AddSingleton(pluginBrowser.DirectoryService);
         });
         _app.ServiceProvider = _services;
         _app.DispatcherUnhandledException += (_, e) =>
@@ -139,6 +147,7 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
         IconLibrary.Load();
 
         var store = _services.GetRequiredService<ApplicationSettingsService>();
+        store.AllowSettingsUpdate = false;
         store.CurrentSettings.CurrentGame = GameTypeEnum.Warhammer3;
         _fixtures = new EditorFixtures(_services.GetRequiredService<IPackFileService>(), _services.GetRequiredService<IScopeRepository>(),
             Path.Combine(Path.GetFullPath(Path.Combine(hostBin, "../../../..")), "Data"),
@@ -215,6 +224,7 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
         {
             Host = typeof(AssetEditor.App).Assembly.GetName().Version?.ToString(),
             HostSha256 = hostHash,
+            HostToolkit = typeof(Xceed.Wpf.Toolkit.IntegerUpDown).Assembly.GetName().Name,
             Plugin = pluginVersion,
             PluginPath = _plugin.Location,
             PluginSha256 = pluginHash,
@@ -251,7 +261,7 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
             : filter != null || !showcase
             ? _cases.Count != 0
             : dialogBatch
-                ? _cases.Count == 26 && _nativeChecks.Count == 26 && _runtimeChecks.Count == 26 && _closeups.Count == 6
+                ? _cases.Count == 30 && _nativeChecks.Count == 30 && _runtimeChecks.Count == 30 && _closeups.Count == 6
             : documents
                 ? _cases.Count == 22 && _nativeChecks.Count == 22 && _closeups.Count == 10
             : visual
@@ -400,9 +410,10 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
         foreach (var windowType in windows)
         {
             var viewName = windowType.FullName!;
-            Capture(theme, windowType.Name, viewName, _ => factory.Create(windowType, pluginsTab: false), filter, trace);
+            Capture(theme, windowType.Name, viewName, _ => factory.Create(windowType), filter, trace);
             if (windowType.Name == "SettingsWindow")
-                Capture(theme, "SettingsWindow-Plugins", viewName, _ => factory.Create(windowType, pluginsTab: true), filter, trace);
+                foreach (var page in new[] { SettingsPage.Installed, SettingsPage.Browse })
+                    Capture(theme, $"SettingsWindow-{page}", viewName, _ => factory.Create(windowType, page), filter, trace);
         }
         if (theme is "dark" or "light")
             Capture(theme, "StandaloneTextEditor", typeof(Window).FullName!, _ =>
@@ -425,7 +436,7 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
         var factory = new DialogCases(_services, _main, _plugin, _theme, _fixtures);
         foreach (var type in windows.Where(type => type.Name == "AppearanceWindow" ||
                      (theme == "dark" && type.Name == "SettingsWindow")))
-            Capture(theme, type.Name, type.FullName!, _ => factory.Create(type, pluginsTab: false), filter, trace);
+            Capture(theme, type.Name, type.FullName!, _ => factory.Create(type), filter, trace);
     }
 
     private void RenderKitbash(string theme, EditorInfo info, IEditorManager manager, string? filter, BindingTrace trace)

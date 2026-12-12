@@ -1,6 +1,6 @@
 # BetterUI 技术手册
 
-BetterUI `0.1.2` 是 AssetEditor 的外部 WPF 插件，ID 为 `better-ui`，入口程序集为 `BetterUI.dll`，采用 MIT 许可证。 [源码仓库](https://github.com/Szy-Cathay/TheAssetEditor-Plugin-BetterUI) · [LICENSE](LICENSE) · [AssetEditor 插件列表](https://theasseteditorgroup.github.io/TheAssetEditor-Plugins/)
+BetterUI `0.1.3` 是 AssetEditor 的外部 WPF 插件，ID 为 `better-ui`，入口程序集为 `BetterUI.dll`，采用 MIT 许可证。 [源码仓库](https://github.com/Szy-Cathay/TheAssetEditor-Plugin-BetterUI) · [LICENSE](LICENSE) · [AssetEditor 插件列表](https://theasseteditorgroup.github.io/TheAssetEditor-Plugins/)
 
 > 宿主基线为 `TheAssetEditor/` 子模块提交 `4aa7e9316b127d348bf1a63e47d18955fbc5a920`，工程版本 `0.79.0`，目标 `net10.0-windows`。官方 `v0.79` 发布早于外部文件夹插件加载功能。 [宿主源码](https://github.com/donkeyProgramming/TheAssetEditor/tree/4aa7e9316b127d348bf1a63e47d18955fbc5a920) · [官方 v0.79 发布](https://github.com/donkeyProgramming/TheAssetEditor/releases/tag/v0.79)
 
@@ -332,17 +332,17 @@ dotnet build BetterUI.sln --configuration Release -clp:ErrorsOnly
 dotnet test BetterUI.sln --configuration Release --no-build
 ```
 
-`BetterUI.sln` 只包含插件和 `Test.BetterUI`。默认测试包含设置布局回归用例。宿主还原生成的 `TheAssetEditor/AssetEditor/obj/project.assets.json` 供 `Plugin.props` 判断哪些依赖由宿主提供。宿主的 MonoGame 构建任务会从子模块的 `GameWorld/ContentProject/.config/dotnet-tools.json` 还原内容构建工具。 [CR 共享构建工作流](https://github.com/TheAssetEditorGroup/TheAssetEditor-Plugins/blob/main/.github/workflows/build-plugin.yml)
+`BetterUI.sln` 只包含插件和 `Test.BetterUI`。默认测试包含设置布局回归用例。宿主还原生成的 `TheAssetEditor/AssetEditor/obj/project.assets.json` 供 `Plugin.props` 判断哪些依赖由宿主提供。宿主的 MonoGame 构建任务会从子模块的 `GameWorld/ContentProject/.config/dotnet-tools.json` 还原内容构建工具。 [CR 共享构建工作流](https://github.com/TheAssetEditorGroup/TheAssetEditor-Plugins/blob/b86c2cfc313e0678e97a37e512a30cb796136851/.github/workflows/build-plugin.yml)
 
 ### CI 产物与安装
 
-Release 构建将插件镜像到 `DevPlugins/better-ui/`。共享工作流将该目录的内容压缩到 `package/better-ui-0.1.2.zip`，并在 ZIP 旁放置独立的 `package/plugin.json`。ZIP 根目录有 `plugin.json`、`BetterUI.dll`、`BetterUI.deps.json` 和 `BetterUI.pdb`，ZIP 内外清单内容相同。市场校验以清单中的数值版本匹配发布标签 `v0.1.2`。 [CR 市场校验器](https://github.com/TheAssetEditorGroup/TheAssetEditor-Plugins/blob/main/tools/plugin_list.py)
+Release 构建将插件镜像到 `DevPlugins/better-ui/`。共享工作流将该目录的内容压缩到 `package/better-ui-0.1.3.zip`，并在 ZIP 旁放置独立的 `package/plugin.json`。ZIP 根目录有 `plugin.json`、`BetterUI.dll`、`BetterUI.deps.json` 和 `BetterUI.pdb`，ZIP 内外清单内容相同。推送与清单版本一致的标签 `v0.1.3` 后，共享工作流为 ZIP 生成构建来源证明，并创建 GitHub Release。插件列表会核对 ZIP、标签和源码提交。 [CR 市场校验器](https://github.com/TheAssetEditorGroup/TheAssetEditor-Plugins/blob/main/tools/plugin_list.py)
 
-可用相同的布局生成本地 QA 包。
+以下命令只用于本地测试。正式发布请推送版本标签，勿手动上传或替换 ZIP。
 
 ```powershell
 New-Item -ItemType Directory -Path package -Force | Out-Null
-Compress-Archive -Path 'DevPlugins/better-ui/*' -DestinationPath 'package/better-ui-0.1.2.zip' -Force
+Compress-Archive -Path 'DevPlugins/better-ui/*' -DestinationPath 'package/better-ui-0.1.3.zip' -Force
 Copy-Item -LiteralPath 'DevPlugins/better-ui/plugin.json' -Destination 'package/plugin.json'
 ```
 
@@ -365,7 +365,7 @@ dotnet test BetterUI.sln --configuration Release --no-build --filter 'FullyQuali
 
 ### 使用包内 DLL 做离屏回读
 
-`scripts/render-views.ps1` 默认读取 `package/better-ui-0.1.2.zip`，也可用 `-PackagePath` 指定 ZIP。脚本核对 ZIP 清单和入口程序集，对比包内、默认 Release 输出及渲染器实际加载的 DLL。渲染器已有 Release 构建时可传 `-NoBuild`。
+`scripts/render-views.ps1` 默认读取 `package/better-ui-0.1.3.zip`，也可用 `-PackagePath` 指定 ZIP。脚本核对 ZIP 清单和入口程序集，对比包内、默认 Release 输出及渲染器实际加载的 DLL。渲染器已有 Release 构建时可传 `-NoBuild`。
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\render-views.ps1 -Showcase -NoBuild -TimeoutSeconds 240
@@ -376,9 +376,9 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\render-v
 | --- | --- |
 | `-Showcase` | 主窗工作区、Kitbasher、外观面板、选择／焦点、材质、播放及窗口样板。写入 `showcase/<运行编号>/views/`。 |
 | `-Batch1` | 五个动画入口、骨骼上下布局、META 属性、动画搬运和播放。写入 `batch1/<运行编号>/views/`。 |
-| `-Batch2` | BMD、CSC、VFX、贴图、TWUI 实际类型及高 DPI 特写。写入 `batch2-v1/<运行编号>/views/`。 |
-| `-Batch3A` | 九个文档类编辑器、嵌入／独立文本、动画包、音频、音乐与批量导出。写入 `batch3a-v1/<运行编号>/views/`。 |
-| `-Batch3B` | 实开音频菜单、全高批量导出、设置 General／Installed／Browse、About、保存／导入／导出、骨骼映射、Pack 和文本输入。写入 `batch3b-v2/<运行编号>/views/`。用 `-Case SettingsWindow` 渲染深浅两套共六张设置截图，用 `-Case AboutWindow` 渲染两张 About 截图，用 `-Case CommonDialogs` 复查其余 7 个窗口。 |
+| `-Batch2` | BMD、CSC、VFX、贴图、TWUI 实际类型及高 DPI 特写。写入 `batch2-v3/<运行编号>/views/`。 |
+| `-Batch3A` | 九个文档类编辑器、嵌入／独立文本、动画包、音频、音乐与批量导出。写入 `batch3a-v3/<运行编号>/views/`。 |
+| `-Batch3B` | 实开音频菜单、全高批量导出、设置 General／Installed／Browse、About、保存／导入／导出、骨骼映射、Pack 和文本输入。写入 `batch3b-v3/<运行编号>/views/`。用 `-Case SettingsWindow` 渲染深浅两套共六张设置截图，用 `-Case AboutWindow` 渲染两张 About 截图，用 `-Case CommonDialogs` 复查其余 7 个窗口。 |
 | 默认全量 | 省略模式参数后扫描宿主编辑器与可离屏窗口，写入 `all-views/<运行编号>/views/`。 |
 
 每次调用选一种模式。`-Case` 可筛选该模式中的场景，例如 `-Showcase -Case Kitbash-MaterialTab`。`Test.BetterUI.Renderer` 的 `--batch2-live` 由自动化用例直接调用，覆盖已启用时的文件打开、切页和关页。所有图集写入 `.local/appearance-qa/`。`index.md` 提供图集入口，`report.json` 保存窗口诊断和运行时检查，`package.json` 保存 ZIP 及实际加载 DLL 的哈希，`images.sha256` 保存 PNG 哈希。

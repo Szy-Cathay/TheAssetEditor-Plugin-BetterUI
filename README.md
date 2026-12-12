@@ -1,4 +1,4 @@
-# BetterUI `0.1.2`
+# BetterUI `0.1.3`
 
 [中文](README.zh.md) | **English**
 
@@ -22,11 +22,11 @@ Floating cards are separated by 7 DIP transparent resize gutters whose hover/dra
 
 ## Download, Install & Rollback
 
-The plugin ID is `better-ui`. The host supplies all runtime dependencies (`dependsOn: []`). The release archive is named `better-ui-0.1.2.zip`, with `plugin.json`, `BetterUI.dll`, `BetterUI.deps.json`, and `BetterUI.pdb` at the ZIP root. [GitHub Releases](https://github.com/Szy-Cathay/TheAssetEditor-Plugin-BetterUI/releases) · [AssetEditor plugin directory](https://theasseteditorgroup.github.io/TheAssetEditor-Plugins/)
+The plugin ID is `better-ui`. The host supplies all runtime dependencies (`dependsOn: []`). The release archive is named `better-ui-0.1.3.zip`, with `plugin.json`, `BetterUI.dll`, `BetterUI.deps.json`, and `BetterUI.pdb` at the ZIP root. [GitHub Releases](https://github.com/Szy-Cathay/TheAssetEditor-Plugin-BetterUI/releases) · [AssetEditor plugin directory](https://theasseteditorgroup.github.io/TheAssetEditor-Plugins/)
 
 1. Build the pinned AssetEditor host and close running instances. [Build instructions (中文)](TECHNICAL.md#依赖与本地重建)
 2. When updating BetterUI, back up the existing `better-ui` folder and move it out of the plugin directory. Extract the archive into `%USERPROFILE%\AssetEditor\Plugins\better-ui\` so `plugin.json` and `BetterUI.dll` sit side by side.
-3. Start AssetEditor, verify `BetterUI` `0.1.2` in **Settings → Plugins → Installed**, and open **View → BetterUI…**.
+3. Start AssetEditor, verify `BetterUI` `0.1.3` in **Settings → Plugins → Installed**, and open **View → BetterUI…**.
 
 You can also install a listed release or select **Install from file** in **Settings → Plugins → Browse**. Restart to apply the queued change. To roll back, close AssetEditor, move `better-ui` out of the plugin directory, and restore a compatible backup if needed. You can also disable BetterUI in **Installed**, save the settings, and restart.
 

@@ -350,7 +350,7 @@ internal sealed class AnimationEditorForms(ThemeStyles theme, LayoutEdits edits)
                     break;
                 case TextBox input:
                     if (input.Parent is Grid { Parent: UserControl vector } &&
-                        vector.GetType().FullName == "CommonControls.MathViews.Vector3View")
+                        vector.GetType().FullName == "Shared.Ui.BaseDialogs.MathViews.Vector3View")
                         break;
                     edits.Set(input, Control.TemplateProperty, theme.KitbashTemplate("FieldInput"));
                     edits.Set(input, Control.VerticalContentAlignmentProperty, VerticalAlignment.Center);

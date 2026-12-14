@@ -10,7 +10,7 @@ using Material.Icons.WPF;
 using Shared.Ui.BaseDialogs;
 using Shared.Ui.BaseDialogs.PackFileTree;
 using Shared.Ui.Common.Behaviors;
-using Shared.Ui.Common.MenuSystem;
+using Editors.KitbasherEditor.Core.MenuSystem;
 
 namespace Test.Appearance.Renderer;
 
@@ -113,7 +113,7 @@ internal static class LayoutAudit
             yield return finding;
 
         foreach (var pack in nodes.OfType<UserControl>().Where(control =>
-                     control.IsVisible && control.GetType().FullName == "CommonControls.Editors.AnimationPack.AnimationPackView"))
+                     control.IsVisible && control.GetType().FullName == "Editors.AnimationFragmentEditor.AnimationPack.AnimationPackView"))
         foreach (var finding in AnimationPack(pack))
             yield return finding;
     }
@@ -242,7 +242,7 @@ internal static class LayoutAudit
             if (Math.Abs(status.ActualHeight - 24) > Epsilon || status.Padding != new Thickness(10, 0, 10, 0))
                 yield return $"MainStatusBarMetrics {status.ActualHeight:F1} {status.Padding}";
             var bar = BoundsIn(status, window);
-            foreach (var label in status.Items.OfType<StatusBarItem>().Select(item => item.Content).OfType<TextBlock>())
+            foreach (var label in status.Items.OfType<StatusBarItem>().Where(item => item.IsVisible).Select(item => item.Content).OfType<TextBlock>())
             {
                 var text = BoundsIn(label, window);
                 if (text.Left < bar.Left + 10 - Epsilon || Math.Abs(text.Top + text.Height / 2 - bar.Top - bar.Height / 2) > Epsilon)
@@ -269,7 +269,7 @@ internal static class LayoutAudit
         foreach (var toggle in nodes.OfType<CheckBox>().Where(toggle => toggle.IsVisible && Grid.GetColumn(toggle) == 0))
         {
             if (Ancestor<UserControl>(toggle)?.GetType().FullName is not
-                    ("Editor.VisualSkeletonEditor.SkeletonEditor.EditorView" or "AnimationEditor.Common.ReferenceModel.SceneObjectView") ||
+                    ("Editor.VisualSkeletonEditor.SkeletonEditor.EditorView" or "Editors.Shared.Core.Common.ReferenceModel.SceneObjectView") ||
                 BindingOperations.GetBinding(toggle, ToggleButton.IsCheckedProperty)?.Path.Path is not
                     ("ShowSkeleton" or "ShowRefMesh" or "Data.ShowMesh.Value" or "Data.ShowSkeleton.Value") ||
                 toggle.Parent is not Grid grid)
@@ -319,12 +319,12 @@ internal static class LayoutAudit
     }
 
     private static bool IsFloatingEditor(DependencyObject? view) => view?.GetType().FullName is
-        "KitbasherEditor.Views.KitbasherView" or "AnimationEditor.Common.BaseControl.EditorHostView";
+        "Editors.KitbasherEditor.Core.KitbasherView" or "Editors.Shared.Core.Common.BaseControl.EditorHostView";
 
     private static IEnumerable<string> Kitbash(Window window, FrameworkElement[] nodes)
     {
         if (nodes.OfType<UserControl>().FirstOrDefault(view => view.IsVisible &&
-            view.GetType().FullName == "KitbasherEditor.Views.KitbasherView") is not { } kitbash)
+            view.GetType().FullName == "Editors.KitbasherEditor.Core.KitbasherView") is not { } kitbash)
             yield break;
         var visual = CaptureSurface.Elements(kitbash).Where(element => element.IsVisible).ToArray();
         if (visual.SingleOrDefault(element => element.Name == "AppearanceKitbashOutlinerHeader") is not { ActualHeight: 28 })

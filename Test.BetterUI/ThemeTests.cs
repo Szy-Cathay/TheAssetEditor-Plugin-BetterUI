@@ -38,7 +38,7 @@ public partial class ThemeTests
     {
         _ = typeof(AssetEditor.App).Assembly;
         _ = typeof(Shared.Ui.Common.LocExtension).Assembly;
-        _language = new LocalizationManager(new[] { new LanguageResources(AppearancePlugin.Id, typeof(AppearancePlugin).Assembly) });
+        _language = new LocalizationManager(new[] { new LanguageResources(AppearancePlugin.Id, typeof(AppearancePlugin).Assembly) }, null);
         Assert.That(File.Exists(Path.Combine(AppContext.BaseDirectory, "Language_Cn.json")), Is.True, "Expected the host language assets beside the test assembly.");
         _language.LoadLanguage("cn");
         _services = new ServiceCollection().AddSingleton(_language).BuildServiceProvider();
@@ -48,7 +48,6 @@ public partial class ThemeTests
     [SetUp]
     public void LoadHostDictionaries()
     {
-        ThemesController.CurrentTheme = ThemeType.DarkTheme;
         var merged = _app.Resources.MergedDictionaries;
         merged.Clear();
         merged.Add(HostDictionary("Themes/ColourDictionaries/DarkTheme.xaml"));
@@ -307,7 +306,6 @@ public partial class ThemeTests
         var retained = Brush("App.Border");
         var dark = retained.Color;
         var merged = _app.Resources.MergedDictionaries;
-        ThemesController.CurrentTheme = ThemeType.LightTheme;
         merged[0] = HostDictionary("Themes/ColourDictionaries/LightTheme.xaml");
         merged[1] = HostDictionary("Themes/ControlColours.xaml");
         PumpBindings();
@@ -318,6 +316,15 @@ public partial class ThemeTests
         PumpBindings();
         var native = HostTheme.Capture(_app.Resources, HostTheme.SupportedVersion, ThemeType.LightTheme);
         Assert.That(retained.Color, Is.EqualTo(native.NativeBrushes["App.Border"]));
+    }
+
+    [Test]
+    public void Previous_host_version_cannot_activate_the_overlay()
+    {
+        using var previous = new AppearanceTheme(() => new Version(0, 79, 0, 0));
+        var original = _app.Resources.MergedDictionaries.ToArray();
+        Assert.That(previous.Apply(new AppearanceSettings()).State, Is.EqualTo(AppearanceState.Failed));
+        Assert.That(_app.Resources.MergedDictionaries, Is.EqualTo(original));
     }
 
     [Test]
@@ -409,7 +416,7 @@ public partial class ThemeTests
     [Test]
     public void Main_workspace_keeps_the_cache_part_and_existing_content()
     {
-        var main = new MainWindow(new ApplicationSettingsService());
+        var main = new MainWindow(_language);
         _app.MainWindow = main;
         var tabs = (CachedTabControl)main.FindName("EditorsTabControl");
         var originalTemplate = tabs.Template;
@@ -441,7 +448,7 @@ public partial class ThemeTests
     [Test]
     public void The_main_window_search_and_menu_keep_their_bindings_and_restore_their_metrics()
     {
-        var main = new MainWindow(new ApplicationSettingsService());
+        var main = new MainWindow(_language);
         _app.MainWindow = main;
         Measure(main);
         var browser = LogicalChild<PackFileBrowserView>((Grid)main.FindName("rootGrid"))!;
@@ -506,7 +513,7 @@ public partial class ThemeTests
     {
         Apply(new AppearanceSettings());
         var store = new ApplicationSettingsService { AllowSettingsUpdate = false };
-        var model = new AppearanceViewModel(_theme, store, new LocalizationManager([]));
+        var model = new AppearanceViewModel(_theme, store, new LocalizationManager([], null));
         Assert.That(model.RestoreNative(), Is.False);
         model.Cancel();
         Assert.Multiple(() =>

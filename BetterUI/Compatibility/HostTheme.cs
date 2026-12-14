@@ -9,8 +9,8 @@ namespace Editors.Appearance.Compatibility;
 
 internal sealed class HostTheme
 {
-    public const string Baseline = "4aa7e9316b127d348bf1a63e47d18955fbc5a920";
-    public static readonly Version SupportedVersion = new(0, 79, 0);
+    public const string Baseline = "c4e82b8c1e552ff5e7cadd789fe5c1e48e2cbfbd";
+    public static readonly Version SupportedVersion = new(0, 80, 0);
     private static readonly Lazy<BrushMap> Map = new(LoadMap);
 
     public ResourceDictionary Palette { get; }
@@ -41,6 +41,10 @@ internal sealed class HostTheme
         ValidateBrushes(ControlColors, Map.Value.ControlBrushes.Keys);
         NativeBrushes = MapBrushes(Colors);
     }
+
+    // Settings can specify a theme for the next launch. Follow the palette actually on screen.
+    public static ThemeType ActiveTheme => Application.Current?.Resources.MergedDictionaries.FirstOrDefault() is { } palette &&
+        HasSource(palette, "/ColourDictionaries/LightTheme.xaml") ? ThemeType.LightTheme : ThemeType.DarkTheme;
 
     public static Version? RunningVersion() => AppDomain.CurrentDomain.GetAssemblies()
         .Select(assembly => assembly.GetName())

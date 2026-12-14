@@ -7,7 +7,7 @@ using System.Windows.Data;
 using System.Windows.Documents;
 using System.Windows.Media;
 using Editors.Appearance.Compatibility;
-using CommonControls.BaseDialogs;
+using Shared.Ui.BaseDialogs;
 using ICSharpCode.AvalonEdit;
 using Shared.Ui.BaseDialogs.PackFileTree;
 using Shared.Ui.Common.Behaviors;
@@ -223,9 +223,6 @@ internal sealed class ThemeStyles(HostTheme host, ThemeBrushState state)
         windowStyle.Seal();
         resources.Add("CustomWindowStyle", windowStyle);
         AddWindowClient(resources, typeof(ControllerHostWindow));
-        var sharedEditors = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(assembly => assembly.GetName().Name == "Editors.Shared.Core");
-        if (sharedEditors?.GetType("CommonControls.Editors.BoneMapping.View.BoneMappingWindow") is { } mappingWindow)
-            AddWindowClient(resources, mappingWindow);
         Alias<ControlTemplate>(resources, host.Controls, "ComboBoxTemplate");
         Alias<Geometry>(resources, host.Controls, "TreeArrow");
         foreach (var key in new[]

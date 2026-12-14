@@ -46,11 +46,11 @@ public class RealHostAppearanceTests
     [TestCase("ExportWindow", 2)]
     [TestCase("MeshFitterWindow", 2)]
     [TestCase("ReRiggingWindow", 2)]
-    [TestCase("BoneMappingWindow", 2)]
+    [TestCase("RetargetBoneMappingWindow", 2)]
     [TestCase("PackFileBrowserWindow", 2)]
     [TestCase("SavePackFileWindow", 2)]
     [TestCase("TextInputWindow", 2)]
-    [TestCase("CommonDialogs", 14)]
+    [TestCase("CommonDialogs", 12)]
     public Task Dialogs_and_editor_polish_apply_and_restore_in_both_themes(string view, int renders) =>
         Run("--batch3b", view, renders);
 

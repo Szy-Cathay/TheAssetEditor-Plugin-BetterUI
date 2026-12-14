@@ -41,7 +41,7 @@ if (!$AssetEditorRoot) { $AssetEditorRoot = Join-Path $repoRoot 'TheAssetEditor'
 if (!$PackagePath) { $PackagePath = Join-Path $repoRoot "package/better-ui-$version.zip" }
 $hostRoot = Confirm-RepositoryPath (Resolve-Path -LiteralPath $AssetEditorRoot).Path
 $hostBin = Join-Path $hostRoot 'AssetEditor/bin/Release/net10.0-windows'
-$suite = if ($Batch3B) { 'batch3b-v' + ($version -split '\.')[-1] } elseif ($Batch3A) { 'batch3a-v' + ($version -split '\.')[-1] } elseif ($Batch2) { 'batch2-v' + ($version -split '\.')[-1] } elseif ($Batch1) { 'batch1' } elseif ($Showcase) { 'showcase' } else { 'all-views' }
+$suite = if ($Batch3B) { 'batch3b-v' + $version } elseif ($Batch3A) { 'batch3a-v' + $version } elseif ($Batch2) { 'batch2-v' + $version } elseif ($Batch1) { 'batch1' } elseif ($Showcase) { 'showcase' } else { 'all-views' }
 $qa = Confirm-RepositoryPath (Join-Path $repoRoot ".local/appearance-qa/$suite")
 $run = Join-Path $qa ([DateTime]::UtcNow.ToString('yyyyMMdd-HHmmssfff') + '-' + $PID)
 $reports = Join-Path $run 'views'
@@ -75,8 +75,10 @@ try {
     $zip.Dispose()
 }
 $manifest = Get-Content -LiteralPath (Join-Path $pluginBin 'plugin.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-if ($manifest.id -cne 'better-ui' -or $manifest.version -cne $version -or $manifest.entryAssembly -cne $expected[0]) {
-    throw "Package manifest does not match BetterUI $version."
+$hostVersion = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $hostBin 'AssetEditor.dll')).Version.ToString(3)
+if ($manifest.id -cne 'better-ui' -or $manifest.version -cne $version -or $manifest.entryAssembly -cne $expected[0] -or
+    $manifest.assetEditorVersion -cne $hostVersion) {
+    throw "Package manifest does not match BetterUI $version and AssetEditor $hostVersion."
 }
 $dllHash = (Get-FileHash -LiteralPath (Join-Path $pluginBin $expected[0]) -Algorithm SHA256).Hash.ToLowerInvariant()
 if ($dllHash -cne (Get-FileHash -LiteralPath $releaseDll -Algorithm SHA256).Hash.ToLowerInvariant()) {

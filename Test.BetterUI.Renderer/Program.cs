@@ -11,7 +11,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Documents;
 using System.Windows.Shapes;
-using GameWorld.Core.Utility.UserInterface;
+using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.Material.ShaderTexture;
 using GameWorld.Core.Rendering.Materials;
 using GameWorld.Core.Rendering.Materials.Capabilities;
 using GameWorld.Core.Rendering.Materials.Shaders;
@@ -20,7 +20,9 @@ using Shared.GameFormats.RigidModel.MaterialHeaders;
 using System.Windows.Input;
 using System.Windows.Media;
 using AssetEditor.Services;
-using AssetEditor.Services.Plugins;
+using AssetEditor.Hosting;
+using AssetEditor.Hosting.Plugins;
+using GameType = Shared.Core.Games.Game;
 using AssetEditor.ViewModels;
 using AssetEditor.Views;
 using Microsoft.Extensions.DependencyInjection;
@@ -93,7 +95,7 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
     private object _theme = null!;
     private Type _settingsType = null!;
     private StartupTaskRegistration _startup = null!;
-    private ServiceProvider _services = null!;
+    private IServiceProvider _services = null!;
     private LocalizationManager _language = null!;
     private PluginBrowserFixture _pluginBrowser = null!;
     private EditorFixtures _fixtures = null!;
@@ -109,22 +111,27 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
 
         Logging.Configure(Serilog.Events.LogEventLevel.Warning, output);
         // Explicit roots keep the run separate from the installed plugin discovery paths.
-        var config = new DependencyInjectionConfig(loadResources: false, pluginSearchPaths: [pluginBin],
+        var config = new DependencyInjectionConfig(AssetEditorHost.CreateSetup(), loadResources: false, pluginSearchPaths: [pluginBin],
             builtInPluginsFolder: Path.Combine(hostBin, "Plugins"));
         using var pluginBrowser = new PluginBrowserFixture(output);
         _pluginBrowser = pluginBrowser;
         var dialogs = new Mock<IStandardDialogs>();
-        dialogs.Setup(item => item.DisplayBrowseDialog(It.IsAny<List<string>>()))
+        var packDialogs = new Mock<IPackFileDialogs>();
+        packDialogs.Setup(item => item.DisplayBrowseDialog(It.IsAny<List<string>>()))
             .Returns((List<string> extensions) => new BrowseDialogResultFile(true,
                 visual && extensions.Contains(".rigid_model_v2") ? _fixtures.ModelSample : _fixtures.TextureSample));
         dialogs.Setup(item => item.ShowExceptionWindow(It.IsAny<Exception>(), It.IsAny<string>()))
             .Callback<Exception, string>((error, _) => _windowErrors.Add(error.GetBaseException().Message));
         dialogs.Setup(item => item.ShowDialogBox(It.IsAny<string>(), It.IsAny<string>()))
             .Callback<string, string>((message, title) => _windowErrors.Add($"{title}: {message}"));
-        _services = (ServiceProvider)config.Build(false, services =>
+        _services = config.Build(false, services =>
         {
             services.RemoveAll<IStandardDialogs>();
             services.AddSingleton(dialogs.Object);
+            services.RemoveAll<IMessageDialogs>();
+            services.AddSingleton<IMessageDialogs>(dialogs.Object);
+            services.RemoveAll<IPackFileDialogs>();
+            services.AddSingleton(packDialogs.Object);
             services.RemoveAll<OpenEditorCommand>();
             services.AddTransient(CreateOpenCommand);
             services.RemoveAll<PluginInstaller>();
@@ -148,7 +155,7 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
 
         var store = _services.GetRequiredService<ApplicationSettingsService>();
         store.AllowSettingsUpdate = false;
-        store.CurrentSettings.CurrentGame = GameTypeEnum.Warhammer3;
+        store.CurrentSettings.CurrentGame = GameType.Warhammer3;
         _fixtures = new EditorFixtures(_services.GetRequiredService<IPackFileService>(), _services.GetRequiredService<IScopeRepository>(),
             Path.Combine(Path.GetFullPath(Path.Combine(hostBin, "../../../..")), "Data"),
             batch || documents || dialogBatch ? _services.GetRequiredService<MetaDataFileParser>() : null, visual || live, alternateTextures: live,
@@ -255,7 +262,7 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
         Console.WriteLine($"Rendered {_cases.Count(item => item.Image is not null)}/{_cases.Count} cases. {output}");
 
         _main.Close();
-        _services.Dispose();
+        (_services as IDisposable)?.Dispose();
         _app.Shutdown();
         var complete = live ? _runtimeChecks.Count == 6 && _nativeChecks.Count == 6
             : filter != null || !showcase
@@ -320,7 +327,7 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
         preview.Setup(item => item.CreateWindow(It.IsAny<PackFile>(), It.IsAny<EditorId?>()))
             .Returns((PackFile file, EditorId? id) =>
             {
-                var window = real.CreateWindow(file, id);
+                var window = real.CreateWindow(file, id) ?? throw new InvalidOperationException("The host could not open the texture preview.");
                 window.WindowStartupLocation = WindowStartupLocation.Manual;
                 window.Left = -24000;
                 window.Top = -24000;
@@ -418,7 +425,8 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
         if (theme is "dark" or "light")
             Capture(theme, "StandaloneTextEditor", typeof(Window).FullName!, _ =>
             {
-                var detached = manager.CreateWindow(_fixtures.TextSample, new EditorId("XML_Editor"));
+                var detached = manager.CreateWindow(_fixtures.TextSample, new EditorId("XML_Editor"))
+                    ?? throw new InvalidOperationException("The host could not open the text editor.");
                 detached.Owner = _main;
                 detached.Width = 850;
                 detached.Height = 550;
@@ -575,7 +583,7 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
                     skeletonSnapshot = new NativeLayoutSnapshot(_main);
                     SetEnabled(true);
                     var skeletonForm = CaptureSurface.Elements(_main).OfType<UserControl>().SingleOrDefault(element => element.IsVisible &&
-                        element.GetType().FullName == "KitbasherEditor.Views.EditorViews.SkeletonView");
+                        element.GetType().FullName == "Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Skeleton.SkeletonView");
                     if (skeletonForm == null)
                         throw new InvalidOperationException("The Kitbash tree did not open the original skeleton inspector.");
                     var bones = CaptureSurface.Elements(skeletonForm).OfType<TreeView>().Single();
@@ -719,10 +727,10 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
         {
             foreach (var variant in new[]
             {
-                (CapabilityMaterialsEnum.MetalRoughPbr_Emissive, GameTypeEnum.Warhammer3, "EmissiveView"),
-                (CapabilityMaterialsEnum.SpecGlossPbr_Default, GameTypeEnum.Warhammer2, "SpecGlossView"),
-                (CapabilityMaterialsEnum.SpecGlossPbr_Advanced, GameTypeEnum.Warhammer2, "AdvancedRmvMaterialView"),
-                (CapabilityMaterialsEnum.MetalRoughPbr_Default, GameTypeEnum.Warhammer3, "TintView")
+                (CapabilityMaterialsEnum.MetalRoughPbr_Emissive, GameType.Warhammer3, "EmissiveView"),
+                (CapabilityMaterialsEnum.SpecGlossPbr_Default, GameType.Warhammer2, "SpecGlossView"),
+                (CapabilityMaterialsEnum.SpecGlossPbr_Advanced, GameType.Warhammer2, "AdvancedRmvMaterialView"),
+                (CapabilityMaterialsEnum.MetalRoughPbr_Default, GameType.Warhammer3, "TintView")
             })
             {
                 var problems = new List<string>();
@@ -1264,7 +1272,6 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
 
     private void LoadDictionaries()
     {
-        ThemesController.CurrentTheme = ThemeType.DarkTheme;
         var merged = _app.Resources.MergedDictionaries;
         foreach (var path in new[] { "ColourDictionaries/DarkTheme.xaml", "ControlColours.xaml", "Controls.xaml" })
             merged.Add(new ResourceDictionary { Source = new Uri("/AssetEditor;component/Themes/" + path, UriKind.Relative) });
@@ -1277,8 +1284,7 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
     private void SetAppearance(string preset, string density)
     {
         var store = _services.GetRequiredService<ApplicationSettingsService>();
-        var settings = store.GetType().GetMethod(nameof(ApplicationSettingsService.GetPluginSettings))!
-            .MakeGenericMethod(_settingsType).Invoke(store, ["better-ui"])!;
+        var settings = store.GetPluginSettings("better-ui", _settingsType);
         foreach (var (name, value) in new[] { ("Preset", preset), ("Density", density) })
         {
             var property = _settingsType.GetProperty(name)!;
@@ -1291,8 +1297,7 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
     private void SetEnabled(bool enabled)
     {
         var store = _services.GetRequiredService<ApplicationSettingsService>();
-        var settings = store.GetType().GetMethod(nameof(ApplicationSettingsService.GetPluginSettings))!
-            .MakeGenericMethod(_settingsType).Invoke(store, ["better-ui"])!;
+        var settings = store.GetPluginSettings("better-ui", _settingsType);
         _settingsType.GetProperty("Enabled")!.SetValue(settings, enabled);
         _theme.GetType().GetMethod("Apply")!.Invoke(_theme, [settings]);
         CaptureSurface.Pump();

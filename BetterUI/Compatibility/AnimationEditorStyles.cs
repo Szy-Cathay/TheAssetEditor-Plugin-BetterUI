@@ -14,8 +14,8 @@ namespace Editors.Appearance.Compatibility;
 
 internal sealed class AnimationEditorStyles(ThemeStyles theme)
 {
-    internal const string HostView = "AnimationEditor.Common.BaseControl.EditorHostView";
-    internal const string SceneView = "AnimationEditor.Common.ReferenceModel.SceneObjectView";
+    internal const string HostView = "Editors.Shared.Core.Common.BaseControl.EditorHostView";
+    internal const string SceneView = "Editors.Shared.Core.Common.ReferenceModel.SceneObjectView";
     internal const string SuperView = "Editors.SuperView.EditorView";
     internal const string KeyframeView = "AnimationEditor.AnimationKeyframeEditor.EditorView";
     internal const string SkeletonView = "Editor.VisualSkeletonEditor.SkeletonEditor.EditorView";
@@ -138,7 +138,7 @@ internal sealed class AnimationEditorStyles(ThemeStyles theme)
                     continue;
                 if (view.GetType().FullName == SceneView)
                     forms.Scene(view);
-                else if (view.GetType().FullName == "CommonControls.MathViews.Vector3View" &&
+                else if (view.GetType().FullName == "Shared.Ui.BaseDialogs.MathViews.Vector3View" &&
                          view.DataContext?.GetType().Name is not ("VectorAttributeViewModel" or "OrientationAttributeViewModel"))
                     forms.Vector(view);
                 else if (editor.GetType().FullName == RiderView && view != editor &&
@@ -480,10 +480,11 @@ internal sealed class AnimationEditorStyles(ThemeStyles theme)
             }
         }
 
+        // Reserve the asset, bone (including v0.80 viewport tools) and collapsed settings rows.
         private sealed class TreeHeight : System.Windows.Data.IValueConverter
         {
             public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
-                value is double height && double.IsFinite(height) ? Math.Clamp(height - 290, 145, 400) : 240d;
+                value is double height && double.IsFinite(height) ? Math.Clamp(height - 394, 145, 400) : 240d;
 
             public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture) =>
                 System.Windows.Data.Binding.DoNothing;

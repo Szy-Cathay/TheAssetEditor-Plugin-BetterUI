@@ -14,15 +14,15 @@ namespace Editors.Appearance.Compatibility;
 
 internal sealed partial class Batch3AEditorStyles(ThemeStyles theme)
 {
-    private const string TextEditor = "CommonControls.Editors.TextEditor.TextEditorView";
-    private const string AnimationPack = "CommonControls.Editors.AnimationPack.AnimationPackView";
+    private const string TextEditor = "Editors.Shared.Core.Editors.TextEditor.TextEditorView";
+    private const string AnimationPack = "Editors.AnimationFragmentEditor.AnimationPack.AnimationPackView";
     private const string Metadata = "Editors.AnimationMeta.Presentation.View.MainEditorView";
     private const string AudioEditor = "Editors.Audio.AudioEditor.Presentation.AudioEditorView";
     private const string AudioExplorer = "Editors.Audio.AudioExplorer.AudioExplorerView";
     private const string Campaign = "Editors.CampaignAnimationSetEditor.Views.CampaignAnimationSetEditorView";
     private const string MusicProject = "Editors.MusicProjectEditor.Views.MusicProjectEditorView";
     private const string MusicDat = "Editors.MusicDatEditor.Views.MusicDatEditorView";
-    private const string Exporter = "CommonControls.Editors.AnimationBatchExporter.AnimationBatchExportView";
+    private const string Exporter = "Editors.AnimationFragmentEditor.AnimationBatchExporter.AnimationBatchExportView";
     internal const string FrameName = "AppearanceDocumentFrame";
 
     private readonly Dictionary<UserControl, EditorLayout> _views = [];

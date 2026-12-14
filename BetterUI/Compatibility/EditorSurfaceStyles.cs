@@ -17,7 +17,7 @@ internal sealed class EditorSurfaceStyles(Window window, TabControl tabs, ThemeS
 {
     private const string KeyframeView = "AnimationEditor.AnimationKeyframeEditor.EditorView";
     private const string SkeletonView = "Editor.VisualSkeletonEditor.SkeletonEditor.EditorView";
-    private const string SceneObjectView = "AnimationEditor.Common.ReferenceModel.SceneObjectView";
+    private const string SceneObjectView = "Editors.Shared.Core.Common.ReferenceModel.SceneObjectView";
     private const string RiderView = "AnimationEditor.MountAnimationCreator.EditorView";
     private readonly ILogger _logger = Logging.Create<EditorSurfaceStyles>();
     private readonly Dictionary<(FrameworkElement Element, DependencyProperty Property), SurfaceAdjustment> _adjustments = [];

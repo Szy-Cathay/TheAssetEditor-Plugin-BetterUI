@@ -2,7 +2,7 @@ using System.IO;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
-using CommonControls.BaseDialogs;
+using Shared.Ui.BaseDialogs;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Core.Services;
 using Shared.Core.Settings;

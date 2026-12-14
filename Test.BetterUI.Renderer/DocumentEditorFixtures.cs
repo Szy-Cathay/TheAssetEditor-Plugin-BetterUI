@@ -6,7 +6,6 @@ using System.Windows.Media.Imaging;
 using Shared.Core.Events;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Models.Containers;
-using Shared.Core.Settings;
 using Shared.Core.ToolCreation;
 using Shared.GameFormats.MusicDat;
 using Microsoft.Extensions.DependencyInjection;
@@ -74,7 +73,7 @@ internal sealed partial class EditorFixtures
         Add("DocumentWave", TonePath, PcmSample(16_000, 12, 164));
         Add("DocumentAlternateWave", ToneAlternative, PcmSample(16_000, 8, 196));
         foreach (var name in new[] { "forest_watch_motion.pack", "campaign_idle_reference.pack", "horse_mount_library.pack" })
-            _packs.CreateNewPackFileContainer(name, PackFileVersion.PFH5, PackFileCAType.MOD);
+            _packs.CreateNewPackFileContainer(name, PackFileCAType.MOD);
 
         Notes.Add("Batch 3A: META and MusicDat are serialized by AE. The Campaign BIN and TWUI XML come from host fixtures. Music Project has three cultures with borrowed events.");
         Notes.Add("Batch 3A audio: generated PCM data rendered with the native waveform renderer, and representative Wwise hierarchy nodes. Game bank loading and audio device playback are outside offscreen QA.");

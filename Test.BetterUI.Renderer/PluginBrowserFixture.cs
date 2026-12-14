@@ -2,7 +2,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
-using AssetEditor.Services.Plugins;
+using AssetEditor.Hosting.Plugins;
 
 namespace Test.Appearance.Renderer;
 
@@ -73,7 +73,7 @@ internal sealed class PluginBrowserFixture : IDisposable
                 new
                 {
                     version = "1.2.0",
-                    assetEditorVersion = "0.79.0",
+                    assetEditorVersion = "0.80.0",
                     published = "2026-12-08",
                     size = 4096,
                     sha256 = new string('0', 64),

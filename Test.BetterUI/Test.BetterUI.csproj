@@ -15,6 +15,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\BetterUI\BetterUI.csproj" />
+    <ProjectReference Include="$(AssetEditorDir)AssetEditor\AssetEditor.csproj" />
     <ProjectReference Include="$(AssetEditorDir)Testing\Shared\Test.TestingUtility.csproj" />
     <Using Include="NUnit.Framework" />
     <Compile Include="../Test.BetterUI.Renderer/OffscreenInput.cs" Link="OffscreenInput.cs" />

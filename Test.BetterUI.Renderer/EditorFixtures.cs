@@ -7,14 +7,13 @@ using GameWorld.Core.Components;
 using GameWorld.Core.Components.Rendering;
 using GameWorld.Core.Components.Selection;
 using GameWorld.Core.SceneNodes;
-using GameWorld.Core.Utility;
+using GameWorld.Core.Rendering;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Shared.Core.PackFiles;
 using Shared.Core.PackFiles.Models;
 using Shared.Core.PackFiles.Models.Containers;
-using Shared.Core.Settings;
 using Shared.Core.ToolCreation;
 using Shared.GameFormats.AnimationMeta.Definitions;
 using Shared.GameFormats.AnimationMeta.Parsing;
@@ -71,8 +70,8 @@ internal sealed partial class EditorFixtures
     {
         _packs = service;
         _scopes = scopes;
-        var editPack = service.CreateNewPackFileContainer("验收项目", PackFileVersion.PFH5, PackFileCAType.MOD, true);
-        var references = service.CreateNewPackFileContainer("参考资料", PackFileVersion.PFH5, PackFileCAType.MOD);
+        var editPack = service.CreateNewPackFileContainer("验收项目", PackFileCAType.MOD, true);
+        var references = service.CreateNewPackFileContainer("参考资料", PackFileCAType.MOD);
         var text = PackFile.CreateFromBytes("appearance-qa.xml", Encoding.UTF8.GetBytes(
             "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<project>\n  <sample id=\"skeleton\"/>\n  <sample id=\"texture\"/>\n</project>"));
         service.AddFilesToPack(editPack, [new NewPackFileEntry("qa/examples", text)]);

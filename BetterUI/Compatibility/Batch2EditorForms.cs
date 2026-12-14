@@ -124,7 +124,7 @@ internal sealed partial class Batch2EditorStyles
                 case Bmd:
                     if (nodes.OfType<StackPanel>().FirstOrDefault(panel =>
                         panel.TemplatedParent is ContentPresenter && panel.Orientation == Orientation.Vertical &&
-                        panel.DataContext?.GetType().Namespace == "Editors.BmdEditor.ViewModels") is { } prefab)
+                        panel.DataContext?.GetType().Namespace == "Editors.BmdEditor.Elements") is { } prefab)
                         Once(prefab, edits => Form(prefab, edits));
                     break;
                 case Csc:

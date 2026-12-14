@@ -12,14 +12,14 @@ namespace Editors.Appearance.Compatibility;
 
 internal sealed class KitbashInspector(ThemeStyles theme)
 {
-    private const string MeshEditor = "KitbasherEditor.Views.EditorViews.Rmv2.MeshEditorView";
-    private const string SkeletonEditor = "KitbasherEditor.Views.EditorViews.SkeletonView";
+    private const string MeshEditor = "Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.MeshEditorView";
+    private const string SkeletonEditor = "Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Skeleton.SkeletonView";
     private readonly LayoutEdits _layout = new();
 
     public static bool IsNodeView(string? type) => type is MeshEditor
-        or "KitbasherEditor.Views.EditorViews.MainEditableNodeView"
+        or "Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.MainEditable.MainEditableNodeView"
         or SkeletonEditor
-        or "KitbasherEditor.Views.EditorViews.GroupView";
+        or "Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Group.GroupView";
 
     public void Attach(UserControl view, KitbashInspectorTabs tabs, ScrollViewer scroll)
     {

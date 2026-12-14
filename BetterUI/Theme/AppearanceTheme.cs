@@ -60,7 +60,7 @@ internal sealed class AppearanceTheme : IDisposable
         {
             Restore(app);
             Current = requested;
-            return new AppearanceResult(AppearanceState.Native, ThemesController.CurrentTheme == ThemeType.DarkTheme);
+            return new AppearanceResult(AppearanceState.Native, HostTheme.ActiveTheme == ThemeType.DarkTheme);
         }
 
         if (_application is null)
@@ -71,7 +71,7 @@ internal sealed class AppearanceTheme : IDisposable
                 _notifications.CollectionChanged += OnResourcesChanged;
         }
 
-        var host = HostTheme.Capture(app.Resources, HostVersion, ThemesController.CurrentTheme);
+        var host = HostTheme.Capture(app.Resources, HostVersion, HostTheme.ActiveTheme);
         var dark = IsDark(requested);
         var frame = new AppearancePalette(dark, requested.Accent).CreateFrame(host, requested);
         var current = _overlay;
@@ -134,7 +134,7 @@ internal sealed class AppearanceTheme : IDisposable
 
     private static bool IsDark(AppearanceSettings settings) => settings.Preset switch
     {
-        AppearancePreset.FollowAe => ThemesController.CurrentTheme == ThemeType.DarkTheme,
+        AppearancePreset.FollowAe => HostTheme.ActiveTheme == ThemeType.DarkTheme,
         AppearancePreset.PaperLight => false,
         _ => true,
     };
@@ -149,7 +149,7 @@ internal sealed class AppearanceTheme : IDisposable
         {
             try
             {
-                _host = HostTheme.Capture(app.Resources, HostVersion, ThemesController.CurrentTheme);
+                _host = HostTheme.Capture(app.Resources, HostVersion, HostTheme.ActiveTheme);
             }
             catch (Exception error)
             {

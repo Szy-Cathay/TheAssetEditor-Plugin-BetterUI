@@ -14,7 +14,7 @@ namespace Editors.Appearance.Compatibility;
 internal sealed class KitbashMaterialStyles(ThemeStyles theme)
 {
     private const double InlineFieldWidth = 240d;
-    private const string TextureView = "GameWorld.Core.Utility.UserInterface.ShaderTextureView";
+    private const string TextureView = "Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.Material.ShaderTexture.ShaderTextureView";
     private static readonly ILogger Logger = Logging.Create<KitbashMaterialStyles>();
 
     public void Apply(UserControl section, LayoutEdits lifetime) => Adapt(section, lifetime, edits =>
@@ -168,7 +168,7 @@ internal sealed class KitbashMaterialStyles(ThemeStyles theme)
 
         // Colour/label/value groups and four-component vectors need the extra room.
         var minimum = attribute.InnerContent is Panel ||
-            attribute.InnerContent?.GetType().FullName == "CommonControls.MathViews.Vector4View" ? 285d : InlineFieldWidth;
+            attribute.InnerContent?.GetType().FullName == "Shared.Ui.BaseDialogs.MathViews.Vector4View" ? 285d : InlineFieldWidth;
         // Caption.Width is the original ElementName binding to AeAttribute.LabelWidth.
         edits.Bind(attribute, AeAttribute.LabelWidthProperty, SizeBinding(dock, new RowWidth(minimum)));
         edits.Bind(caption, DockPanel.DockProperty, SizeBinding(dock, new RowWidth(minimum)));

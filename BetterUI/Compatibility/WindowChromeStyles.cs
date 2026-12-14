@@ -63,9 +63,6 @@ internal sealed class WindowChromeStyles(ThemeStyles styles)
                 _windows.Add(window, layout);
                 return;
             }
-            if (window.GetType().FullName == StandaloneDialogStyles.Mapping &&
-                window.TryFindResource("CustomWindowStyle") is Style dialogStyle)
-                layout.OverrideResourceValue(window, FrameworkElement.StyleProperty, dialogStyle);
             window.ApplyTemplate();
             var main = window.GetType().FullName == "AssetEditor.Views.MainWindow";
             if (!main)

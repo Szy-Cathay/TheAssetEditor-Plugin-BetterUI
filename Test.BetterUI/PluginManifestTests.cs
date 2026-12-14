@@ -2,6 +2,7 @@ using System.IO;
 using System.Reflection;
 using System.Text.Json;
 using Editors.Appearance;
+using Editors.Appearance.Compatibility;
 using Shared.Core.Plugins;
 
 namespace Test.Appearance;
@@ -24,8 +25,9 @@ public class PluginManifestTests
             Assert.That(manifest.Id, Is.EqualTo("better-ui").And.EqualTo(info.Id));
             Assert.That(manifest.Name, Is.EqualTo("BetterUI").And.EqualTo(info.Name));
             Assert.That(assembly.GetName().Name, Is.EqualTo("BetterUI"));
-            Assert.That(manifest.Version, Is.EqualTo(version));
-            Assert.That(manifest.AssetEditorVersion, Is.EqualTo(hostVersion));
+            Assert.That(manifest.Version, Is.EqualTo(version).And.EqualTo("1.0.0"));
+            Assert.That(manifest.AssetEditorVersion, Is.EqualTo(hostVersion).And.EqualTo(HostTheme.SupportedVersion.ToString(3)));
+            Assert.That(hostVersion, Is.EqualTo("0.80.0"));
             Assert.That(manifest.EntryAssembly, Is.EqualTo("BetterUI.dll"));
             Assert.That(manifest.DependsOn, Is.Empty);
             Assert.That(manifest.Description, Is.EqualTo("Modern dark and light themes, accent colors, type scaling, and interface density for AssetEditor."));

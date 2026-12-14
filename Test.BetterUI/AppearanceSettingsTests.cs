@@ -25,10 +25,10 @@ public class AppearanceSettingsTests
     public void Registrar_adds_view_menu_startup_and_serializes_only_its_settings_section()
     {
         var store = new ApplicationSettingsService();
-        store.LoadFromJson("""{ "Theme": 1, "Plugins": { "another-plugin": { "Count": 2 } } }""");
+        store.LoadFromJson("""{ "Theme": "LightTheme", "Plugins": { "another-plugin": { "Count": 2 } } }""");
         var services = new ServiceCollection();
         services.AddSingleton(store);
-        services.AddSingleton(new LocalizationManager([]));
+        services.AddSingleton(new LocalizationManager([], null));
         var plugin = new AppearancePlugin();
         var registrar = new PluginRegistrar(services, plugin.Info.Id);
         plugin.ConfigureServices(services);

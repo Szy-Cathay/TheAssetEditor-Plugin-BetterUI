@@ -12,13 +12,13 @@ using Editors.Shared.Core.ImportExport.Exporting;
 using Editors.Shared.Core.ImportExport.Importing;
 using GameWorld.Core.Components;
 using GameWorld.Core.SceneNodes;
-using GameWorld.Core.Services.SceneSaving;
+using Editors.KitbasherEditor.Services.SceneSaving;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Core.PackFiles;
 using Shared.Core.Settings;
 using Shared.Core.ToolCreation;
 using Shared.Ui.Common.Behaviors;
-using Shared.Ui.Editors.BoneMapping;
+using Editors.Shared.Core.Editors.BoneMapping;
 
 namespace Test.Appearance.Renderer;
 
@@ -30,21 +30,20 @@ internal sealed partial class RenderRun
         ("SettingsWindow-Installed", "AssetEditor.Views.Settings.SettingsWindow", false),
         ("SettingsWindow-Browse", "AssetEditor.Views.Settings.SettingsWindow", false),
         ("AboutWindow", "AssetEditor.Views.About.AboutWindow", false),
-        ("SaveDialogWindow", "Editors.KitbasherEditor.ViewModels.SaveDialog.SaveDialogWindow", false),
+        ("SaveDialogWindow", "Editors.KitbasherEditor.ChildEditors.SaveDialog.SaveDialogWindow", false),
         ("ImportWindow", "Editors.Shared.Core.ImportExport.Importing.ImportWindow", false),
         ("ExportWindow", "Editors.Shared.Core.ImportExport.Exporting.ExportWindow", false),
         ("MeshFitterWindow", "Editors.KitbasherEditor.ChildEditors.MeshFitter.MeshFitterWindow", false),
-        ("ReRiggingWindow", "Editors.KitbasherEditor.ChildEditors.MeshFitter.ReRiggingWindow", false),
-        ("BoneMappingWindow", "CommonControls.Editors.BoneMapping.View.BoneMappingWindow", false),
+        ("ReRiggingWindow", "Editors.KitbasherEditor.ChildEditors.ReRiggingTool.ReRiggingWindow", false),
         ("PackFileBrowserWindow", "Shared.Ui.BaseDialogs.StandardDialog.PackFile.PackFileBrowserWindow", false),
         ("SavePackFileWindow", "Shared.Ui.BaseDialogs.StandardDialog.PackFile.SavePackFileWindow", false),
-        ("TextInputWindow", "CommonControls.BaseDialogs.TextInputWindow", false),
-        ("RetargetBoneMappingWindow", "Editors.AnimatioReTarget.Editor.BoneHandling.Presentation.BoneMappingWindow", true),
-        ("NewPackFileWindow", "CommonControls.BaseDialogs.NewPackFileWindow", true),
-        ("SelectionListWindow", "CommonControls.SelectionListDialog.SelectionListWindow", true),
+        ("TextInputWindow", "Shared.Ui.BaseDialogs.TextInputWindow", false),
+        ("RetargetBoneMappingWindow", "Editors.AnimatioReTarget.Editor.BoneHandling.Presentation.BoneMappingWindow", false),
+        ("NewPackFileWindow", "Shared.Ui.BaseDialogs.NewPackFileWindow", true),
+        ("SelectionListWindow", "Shared.Ui.BaseDialogs.SelectionListDialog.SelectionListWindow", true),
         ("PhotoStudioWindow", "Editors.KitbasherEditor.ChildEditors.PhotoStudio.PhotoStudioWindow", true),
-        ("PinToolWindow", "Editors.KitbasherEditor.ViewModels.PinTool.PinToolWindow", true),
-        ("RenderSettingsWindow", "GameWorld.Core.Utility.RenderSettingsDialog.RenderSettingsWindow", true),
+        ("PinToolWindow", "Editors.KitbasherEditor.ChildEditors.PinTool.Presentation.PinToolWindow", true),
+        ("RenderSettingsWindow", "Editors.Shared.Core.Common.RenderSettingsDialog.RenderSettingsWindow", true),
         ("NewMetaDataEntryWindow", "Editors.AnimationMeta.Presentation.View.NewMetaDataEntryWindow", true),
     ];
 
@@ -110,7 +109,7 @@ internal sealed partial class RenderRun
         static string? CloseupGroup(string name) => name switch
         {
             "SettingsWindow-General" or "SettingsWindow-Installed" or "SettingsWindow-Browse" or "SaveDialogWindow" => "SettingsAndSaveDialog",
-            "ImportWindow" or "ExportWindow" or "MeshFitterWindow" or "ReRiggingWindow" or "BoneMappingWindow" => "ImportExportAndBoneMapping",
+            "ImportWindow" or "ExportWindow" or "MeshFitterWindow" or "ReRiggingWindow" or "RetargetBoneMappingWindow" => "ImportExportAndBoneMapping",
             _ => null,
         };
     }
@@ -399,7 +398,7 @@ internal sealed partial class RenderRun
         if (name == "SelectionListWindow" && !nodes.OfType<TextBox>().Any(input =>
             input.Template.FindName("Watermark", input) is TextBlock { Text.Length: > 0 }))
             problems.Add("The selection dialog search does not show its themed native watermark.");
-        if (name is "MeshFitterWindow" or "ReRiggingWindow" or "BoneMappingWindow" or "RetargetBoneMappingWindow")
+        if (name is "MeshFitterWindow" or "ReRiggingWindow" or "RetargetBoneMappingWindow")
         {
             var headers = nodes.OfType<Border>().Where(item => item.Name == "AppearanceBoneTreeHeading").ToArray();
             if (nodes.OfType<Border>().Count(item => item.Name == "AppearanceBoneTreeCard" && item.CornerRadius == new CornerRadius(8)) != 2 ||
@@ -414,7 +413,7 @@ internal sealed partial class RenderRun
 
         static bool HasStyledTabs(TabControl tabs) =>
             tabs.Template.FindName("AppearanceInspectorTabScroll", tabs) is ScrollViewer &&
-            tabs.Items.OfType<TabItem>().All(item => item.Template.FindName("Face", item) is Border { CornerRadius.TopLeft: 4 });
+            tabs.Items.OfType<TabItem>().Where(item => item.IsVisible).All(item => item.Template.FindName("Face", item) is Border { CornerRadius.TopLeft: 4 });
     }
 
     private void PopulateDialog(Window window, string name)

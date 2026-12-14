@@ -5,9 +5,9 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Shapes;
-using CommonControls.FilterDialog;
+using Shared.Ui.BaseDialogs.FilterDialog;
 using Material.Icons.WPF;
-using Shared.Ui.Editors.BoneMapping;
+using Editors.Shared.Core.Editors.BoneMapping;
 
 namespace Test.Appearance.Renderer;
 

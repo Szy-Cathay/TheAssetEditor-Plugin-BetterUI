@@ -50,7 +50,7 @@ internal sealed partial class Batch2EditorStyles
             var sidebarCard = Card(main, sidebar, "AppearanceVisualSidebar");
             if (cinematic && groups[0].Header is string description)
             {
-                _layout.Set(groups[0], HeaderedContentControl.HeaderProperty, new Shared.Ui.Common.LocExtension("BmdEditor.Components").ProvideValue(null!));
+                _layout.Set(groups[0], HeaderedContentControl.HeaderProperty, new global::Shared.Ui.Common.LocExtension("BmdEditor.Components").ProvideValue(null!));
                 _layout.Set(groups[0], FrameworkElement.ToolTipProperty, description);
             }
             Section(groups[0], "AppearanceVisualTreeSection");
@@ -336,12 +336,14 @@ internal sealed partial class Batch2EditorStyles
             ToolbarRule(workspace, 1);
             var footer = native.Children.OfType<DockPanel>().Single(panel => DockPanel.GetDock(panel) == Dock.Bottom);
             _layout.Set(footer, FrameworkElement.MarginProperty, new Thickness(9, 5, 9, 5));
-            var labels = footer.Children.OfType<Label>().ToArray();
-            if (labels[0].Content is string caption)
-                _layout.Set(labels[0], ContentControl.ContentProperty, caption.TrimEnd(':', '：').TrimEnd());
-            _layout.Set(labels[1], ContentControl.ContentTemplateProperty, theme.AnimationDataTemplate("PathLabel"));
-            _layout.Set(labels[1], FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Stretch);
-            _layout.Resource(labels[0], Control.ForegroundProperty, "Appearance.Muted");
+            var label = footer.Children.OfType<Label>().Single();
+            var path = footer.Children.OfType<TextBlock>().Single();
+            if (label.Content is string caption)
+                _layout.Set(label, ContentControl.ContentProperty, caption.TrimEnd(':', '：').TrimEnd());
+            _layout.Set(path, FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Stretch);
+            _layout.Set(path, TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
+            _layout.Bind(path, FrameworkElement.ToolTipProperty, new Binding(nameof(TextBlock.Text)) { Source = path });
+            _layout.Resource(label, Control.ForegroundProperty, "Appearance.Muted");
             _layout.Move(native, workspace, footer, 2);
             var well = new Border { Margin = new Thickness(8, 0, 8, 0), CornerRadius = new CornerRadius(7) };
             well.SetResourceReference(Border.BackgroundProperty, "Appearance.Surface.Control");

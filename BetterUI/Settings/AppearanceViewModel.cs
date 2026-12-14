@@ -158,7 +158,7 @@ internal sealed class AppearanceViewModel : ObservableObject
 
     private void ShowResult(AppearanceResult result)
     {
-        var dark = _theme.Current.Enabled ? result.IsDark : ThemesController.CurrentTheme == ThemeType.DarkTheme;
+        var dark = _theme.Current.Enabled ? result.IsDark : HostTheme.ActiveTheme == ThemeType.DarkTheme;
         if (dark != _darkPanel || _panelAccent != _theme.Current.Accent)
         {
             _darkPanel = dark;

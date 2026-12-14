@@ -10,13 +10,12 @@ using Serilog;
 using Shared.CoreLog;
 using Shared.Ui.BaseDialogs;
 using Shared.Ui.Common;
-using Shared.Ui.Common.MenuSystem;
 
 namespace Editors.Appearance.Compatibility;
 
 internal sealed class KitbashStyles(ThemeStyles theme, Action requestScan)
 {
-    public const string ViewName = "KitbasherEditor.Views.KitbasherView";
+    public const string ViewName = "Editors.KitbasherEditor.Core.KitbasherView";
     private readonly ILogger _logger = Logging.Create<KitbashStyles>();
     private readonly Dictionary<UserControl, KitbashView> _views = [];
     private readonly HashSet<UserControl> _incompatible = [];
@@ -229,7 +228,7 @@ internal sealed class KitbashStyles(ThemeStyles theme, Action requestScan)
             _frame.Add(viewport, sideRule, viewport.Children.Count);
 
             if (viewport.Children.OfType<UserControl>().FirstOrDefault(view =>
-                view.GetType().FullName == "KitbasherEditor.Views.EditorViews.AnimationPlayerView") is { } player)
+                view.GetType().FullName == "Editors.KitbasherEditor.Core.Animation.AnimationPlayerView") is { } player)
                 new KitbashAnimationPlayer(theme, _frame).Attach(player);
         }
 
@@ -259,8 +258,9 @@ internal sealed class KitbashStyles(ThemeStyles theme, Action requestScan)
         {
             foreach (var element in EditorSurfaceStyles.Descendants(root).ToArray())
             {
-                if (element is ButtonBase { Content: Image image, DataContext: MenuBarButton item } button &&
-                    _decorated.Add(button))
+                if (element is ButtonBase { Content: Image image, DataContext: { } item } button &&
+                    item.GetType().FullName is "Editors.KitbasherEditor.Core.MenuSystem.MenuBarButton" or
+                        "Editors.KitbasherEditor.Core.MenuSystem.MenuBarGroupButton" && _decorated.Add(button))
                     PatchButton(button, image, item);
                 else if (element is Separator separator && Ancestor<ToolBar>(separator) is { } band &&
                     _decorated.Add(separator))
@@ -272,9 +272,9 @@ internal sealed class KitbashStyles(ThemeStyles theme, Action requestScan)
 
         }
 
-        private void PatchButton(ButtonBase button, Image image, MenuBarButton item)
+        private void PatchButton(ButtonBase button, Image image, object item)
         {
-            var action = item.Action?.GetType();
+            var action = item.GetType().GetProperty("Action")?.GetValue(item)?.GetType();
             var name = action is { IsGenericType: true } ? action.GenericTypeArguments.FirstOrDefault()?.Name : action?.Name;
             var isSide = Ancestor<ToolBar>(button)?.Orientation == Orientation.Vertical;
             _realized.Set(button, Control.TemplateProperty, theme.KitbashTemplate(button is ToggleButton ? "ToolSwitch" : "ToolButton"));

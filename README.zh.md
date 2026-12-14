@@ -1,11 +1,11 @@
-# BetterUI `0.1.3`
+# BetterUI `1.0.0`
 
 **中文** | [English](README.md)
 
 BetterUI 为 AssetEditor 提供深色、浅色和跟随 AE 三种配色预设。通过 **视图 → 更好的UI…** 实时预览五种强调色、三档密度和 90%–125% 的字号。保存后下次启动会恢复设置，取消会回到打开面板时的外观。
 
 > [!IMPORTANT]
-> 请用 `TheAssetEditor/` 子模块的固定提交 `4aa7e9316b127d348bf1a63e47d18955fbc5a920` 构建 AssetEditor `0.79.0`（`net10.0-windows`）。官方 `v0.79` 发布早于外部文件夹插件加载功能。 [宿主源码](https://github.com/donkeyProgramming/TheAssetEditor/tree/4aa7e9316b127d348bf1a63e47d18955fbc5a920) · [官方 v0.79 发布](https://github.com/donkeyProgramming/TheAssetEditor/releases/tag/v0.79)
+> 请使用官方 AssetEditor `v0.80` Windows 版（`AssetEditor_080.rar`）。插件清单对应宿主版本 `0.80.0`，`TheAssetEditor/` 子模块固定到同一版本的源码。 [宿主源码](https://github.com/donkeyProgramming/TheAssetEditor/tree/c4e82b8c1e552ff5e7cadd789fe5c1e48e2cbfbd) · [官方 v0.80 发布](https://github.com/donkeyProgramming/TheAssetEditor/releases/tag/v0.80)
 
 ## 覆盖范围
 
@@ -22,11 +22,11 @@ BetterUI 为 AssetEditor 提供深色、浅色和跟随 AE 三种配色预设。
 
 ## 下载、安装与回退
 
-插件 ID 为 `better-ui`，运行时依赖随宿主提供，清单的 `dependsOn` 为空。发布包命名为 `better-ui-0.1.3.zip`，根目录含有 `plugin.json`、`BetterUI.dll`、`BetterUI.deps.json` 和 `BetterUI.pdb`。 [GitHub 发布页](https://github.com/Szy-Cathay/TheAssetEditor-Plugin-BetterUI/releases) · [AssetEditor 插件列表](https://theasseteditorgroup.github.io/TheAssetEditor-Plugins/)
+插件 ID 为 `better-ui`，运行时依赖随宿主提供，清单的 `dependsOn` 为空。插件包命名为 `better-ui-1.0.0.zip`，根目录含有 `plugin.json`、`BetterUI.dll`、`BetterUI.deps.json` 和 `BetterUI.pdb`。 [GitHub 发布页](https://github.com/Szy-Cathay/TheAssetEditor-Plugin-BetterUI/releases) · [AssetEditor 插件列表](https://theasseteditorgroup.github.io/TheAssetEditor-Plugins/)
 
-1. 构建上文指定的宿主，关闭正在运行的 AssetEditor。 [构建步骤](TECHNICAL.md#依赖与本地重建)
+1. 关闭正在运行的 AssetEditor，解压上文指定的官方 v0.80 压缩包。 [构建步骤](TECHNICAL.md#依赖与本地重建)
 2. 更新 BetterUI 时先备份并移出已有的 `better-ui` 目录。将 ZIP 解压到 `%USERPROFILE%\AssetEditor\Plugins\better-ui\`，确认 `plugin.json` 与 `BetterUI.dll` 同级。
-3. 启动 AssetEditor，在 **设置 → 插件 → 已安装** 确认 `BetterUI` `0.1.3` 已加载，再打开 **视图 → 更好的UI…**。
+3. 启动 AssetEditor，在 **设置 → 插件 → 已安装** 确认 `BetterUI` `1.0.0` 已加载，再打开 **视图 → 更好的UI…**。
 
 也可以在 **设置 → 插件 → 浏览** 安装目录中的版本，或用 **从文件安装** 选择 ZIP，下次启动时应用。回退时先关闭 AssetEditor，移出 `better-ui` 目录，再按需恢复与宿主兼容的备份。也可以在 **已安装** 取消勾选 BetterUI，保存设置后重启。
 

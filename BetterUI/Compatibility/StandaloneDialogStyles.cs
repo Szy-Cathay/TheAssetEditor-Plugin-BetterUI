@@ -12,21 +12,20 @@ internal sealed class StandaloneDialogStyles(ThemeStyles theme, LayoutEdits edit
 {
     private const string Settings = "AssetEditor.Views.Settings.SettingsWindow";
     private const string About = "AssetEditor.Views.About.AboutWindow";
-    private const string Save = "Editors.KitbasherEditor.ViewModels.SaveDialog.SaveDialogWindow";
+    private const string Save = "Editors.KitbasherEditor.ChildEditors.SaveDialog.SaveDialogWindow";
     private const string Import = "Editors.Shared.Core.ImportExport.Importing.ImportWindow";
     private const string Export = "Editors.Shared.Core.ImportExport.Exporting.ExportWindow";
     private const string MeshFitter = "Editors.KitbasherEditor.ChildEditors.MeshFitter.MeshFitterWindow";
-    private const string Rerig = "Editors.KitbasherEditor.ChildEditors.MeshFitter.ReRiggingWindow";
-    internal const string Mapping = "CommonControls.Editors.BoneMapping.View.BoneMappingWindow";
+    private const string Rerig = "Editors.KitbasherEditor.ChildEditors.ReRiggingTool.ReRiggingWindow";
     private const string RetargetMapping = "Editors.AnimatioReTarget.Editor.BoneHandling.Presentation.BoneMappingWindow";
     private const string PackBrowser = "Shared.Ui.BaseDialogs.StandardDialog.PackFile.PackFileBrowserWindow";
     private const string SavePack = "Shared.Ui.BaseDialogs.StandardDialog.PackFile.SavePackFileWindow";
-    private const string NewPack = "CommonControls.BaseDialogs.NewPackFileWindow";
-    private const string TextInput = "CommonControls.BaseDialogs.TextInputWindow";
-    private const string Selection = "CommonControls.SelectionListDialog.SelectionListWindow";
+    private const string NewPack = "Shared.Ui.BaseDialogs.NewPackFileWindow";
+    private const string TextInput = "Shared.Ui.BaseDialogs.TextInputWindow";
+    private const string Selection = "Shared.Ui.BaseDialogs.SelectionListDialog.SelectionListWindow";
     private const string Photo = "Editors.KitbasherEditor.ChildEditors.PhotoStudio.PhotoStudioWindow";
-    private const string Pin = "Editors.KitbasherEditor.ViewModels.PinTool.PinToolWindow";
-    private const string Render = "GameWorld.Core.Utility.RenderSettingsDialog.RenderSettingsWindow";
+    private const string Pin = "Editors.KitbasherEditor.ChildEditors.PinTool.Presentation.PinToolWindow";
+    private const string Render = "Editors.Shared.Core.Common.RenderSettingsDialog.RenderSettingsWindow";
     private const string NewMetadata = "Editors.AnimationMeta.Presentation.View.NewMetaDataEntryWindow";
 
     public bool Apply(Window window)
@@ -41,7 +40,7 @@ internal sealed class StandaloneDialogStyles(ThemeStyles theme, LayoutEdits edit
             case Save: SaveLayout((Grid)root); break;
             case Import: TransferLayout((Grid)root, import: true); break;
             case Export: TransferLayout((Grid)root, import: false); break;
-            case MeshFitter or Rerig or Mapping or RetargetMapping: BoneDialog(root); break;
+            case MeshFitter or Rerig or RetargetMapping: BoneDialog(root); break;
             case PackBrowser or SavePack: PackLayout((Grid)root); break;
             case TextInput: TextLayout(window, (Grid)root); break;
             case NewPack: NewPackLayout((Grid)root); break;
@@ -321,7 +320,7 @@ internal sealed class StandaloneDialogStyles(ThemeStyles theme, LayoutEdits edit
     private void BoneDialog(Panel root)
     {
         var mapping = Nodes(root).OfType<UserControl>().Single(view =>
-            view.GetType().FullName == "CommonControls.Editors.BoneMapping.View.BoneMappingView");
+            view.GetType().FullName == "Editors.Shared.Core.Editors.BoneMapping.View.BoneMappingView");
         var native = (Grid)mapping.Content;
         edits.Set(native.ColumnDefinitions[1], ColumnDefinition.WidthProperty, new GridLength(8));
         foreach (var side in native.Children.OfType<Grid>().Where(grid => grid.Children.OfType<TreeView>().Any()).ToArray())
@@ -463,7 +462,7 @@ internal sealed class StandaloneDialogStyles(ThemeStyles theme, LayoutEdits edit
         else if (type == Render)
         {
             // Leave live colour pickers attached so changing the appearance cannot reinitialize them.
-            foreach (var attribute in root.Children.OfType<Shared.Ui.BaseDialogs.AeAttribute>())
+            foreach (var attribute in root.Children.OfType<global::Shared.Ui.BaseDialogs.AeAttribute>())
             {
                 edits.Resource(attribute, Control.BackgroundProperty, "Appearance.Surface.Card");
                 edits.Set(attribute, Control.PaddingProperty, new Thickness(8, 3, 8, 3));

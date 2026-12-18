@@ -73,7 +73,7 @@ internal sealed class AnimationMetadataStyles(ThemeStyles theme, LayoutEdits edi
                 if (rows.ContainsKey(row) || row.Content is not DockPanel
                     {
                         Children: [ContentControl warning, Border divider, Label label, Label colon, FrameworkElement input]
-                    } panel || BindingOperations.GetBinding(label, ContentControl.ContentProperty)?.Path.Path != "FieldName")
+                    } panel || !IsFieldLabel(label))
                     continue;
 
                 var layout = new LayoutEdits();
@@ -103,6 +103,11 @@ internal sealed class AnimationMetadataStyles(ThemeStyles theme, LayoutEdits edi
         return trigger;
     }
 
+    // v0.81 moved FieldName from Label.Content to a nested TextBlock.
+    private static bool IsFieldLabel(Label label) => label.Content is TextBlock text
+        ? BindingOperations.GetBinding(text, TextBlock.TextProperty)?.Path.Path == "FieldName"
+        : BindingOperations.GetBinding(label, ContentControl.ContentProperty)?.Path.Path == "FieldName";
+
     private void StyleRow(LayoutEdits layout, DockPanel row, ContentControl warning, Border divider,
         Label label, Label colon, FrameworkElement input)
     {
@@ -118,7 +123,13 @@ internal sealed class AnimationMetadataStyles(ThemeStyles theme, LayoutEdits edi
         layout.Set(label, Control.VerticalContentAlignmentProperty, VerticalAlignment.Center);
         layout.Set(label, Control.FontWeightProperty, FontWeights.Normal);
         layout.Resource(label, Control.ForegroundProperty, "Appearance.Muted");
-        layout.Set(label, ContentControl.ContentTemplateProperty, theme.KitbashFieldLabel);
+        if (label.Content is TextBlock caption)
+        {
+            layout.Set(caption, TextBlock.TextWrappingProperty, TextWrapping.Wrap);
+            layout.Resource(caption, TextBlock.ForegroundProperty, "Appearance.Muted");
+        }
+        else
+            layout.Set(label, ContentControl.ContentTemplateProperty, theme.KitbashFieldLabel);
 
         layout.Set(warning, ContentControl.ContentProperty, KitbashStyles.Icon(Material.Icons.MaterialIconKind.AlertCircleOutline, 13));
         layout.Set(warning, DockPanel.DockProperty, Dock.Right);

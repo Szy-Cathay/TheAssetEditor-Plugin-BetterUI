@@ -135,7 +135,7 @@ public partial class ThemeTests
         var input = new TextBox();
         if (animationFilter)
         {
-            var host = HostTheme.Capture(_app.Resources, HostTheme.SupportedVersion, ThemeType.DarkTheme);
+            var host = HostTheme.Capture(_app.Resources, ThemeType.DarkTheme);
             var state = new ThemeBrushState(host.NativeBrushes);
             state.Update(host.NativeBrushes, active: true);
             var styles = new ThemeStyles(host, state);
@@ -170,7 +170,7 @@ public partial class ThemeTests
     public void Narrow_inspector_uses_a_single_scrollable_header_row_and_restores_native_grid()
     {
         Apply(new AppearanceSettings { FontScale = 125 });
-        var host = HostTheme.Capture(_app.Resources, HostTheme.SupportedVersion, ThemeType.DarkTheme);
+        var host = HostTheme.Capture(_app.Resources, ThemeType.DarkTheme);
         var styles = new ThemeStyles(host, new ThemeBrushState(host.NativeBrushes));
         var workspace = new Grid();
         for (int i = 0; i < 5; i++)

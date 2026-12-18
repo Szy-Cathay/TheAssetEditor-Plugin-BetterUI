@@ -71,7 +71,7 @@ internal sealed class AppearanceTheme : IDisposable
                 _notifications.CollectionChanged += OnResourcesChanged;
         }
 
-        var host = HostTheme.Capture(app.Resources, HostVersion, HostTheme.ActiveTheme);
+        var host = HostTheme.Capture(app.Resources, HostTheme.ActiveTheme);
         var dark = IsDark(requested);
         var frame = new AppearancePalette(dark, requested.Accent).CreateFrame(host, requested);
         var current = _overlay;
@@ -149,7 +149,7 @@ internal sealed class AppearanceTheme : IDisposable
         {
             try
             {
-                _host = HostTheme.Capture(app.Resources, HostVersion, HostTheme.ActiveTheme);
+                _host = HostTheme.Capture(app.Resources, HostTheme.ActiveTheme);
             }
             catch (Exception error)
             {

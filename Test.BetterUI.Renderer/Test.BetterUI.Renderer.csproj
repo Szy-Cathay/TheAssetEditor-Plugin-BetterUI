@@ -14,4 +14,12 @@
     <ProjectReference Include="$(AssetEditorDir)Editors\Kitbashing\KitbasherEditor\Editors.KitbasherEditor.csproj" Private="false" />
     <PackageReference Include="Moq" Version="4.20.72" />
   </ItemGroup>
+  <!-- PreserveNewest can leave a newer host's strings and launcher beside an older host DLL. -->
+  <Target Name="SyncRendererHostFiles" AfterTargets="Build">
+    <ItemGroup>
+      <_RendererHostFile Include="$(AssetEditorDir)AssetEditor\bin\$(Configuration)\$(TargetFramework)\Language_*.json" />
+      <_RendererHostFile Include="$(AssetEditorDir)AssetEditor\bin\$(Configuration)\$(TargetFramework)\AssetEditor.exe" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_RendererHostFile)" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

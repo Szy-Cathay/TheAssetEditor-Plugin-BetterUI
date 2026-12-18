@@ -87,9 +87,11 @@ internal sealed class StandaloneDialogStyles(ThemeStyles theme, LayoutEdits edit
             }
         }
 
-        Primary(root.Children.OfType<Button>().Single());
-        if (pages.ElementAtOrDefault(1)?.Content is Grid plugins)
-            PluginLayout(plugins);
+        // Host versions can add actions beside Save and move Plugins between other tabs.
+        if (root.Children.OfType<Button>().FirstOrDefault(button => Command(button) == "SaveCommand") is { } save)
+            Primary(save);
+        foreach (var page in pages.Select(tab => tab.Content).OfType<Grid>())
+            PluginLayout(page);
     }
 
     private void SettingsTabs(TabControl tabs)

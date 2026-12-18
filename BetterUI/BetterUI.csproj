@@ -7,7 +7,7 @@
     <RootNamespace>Editors.Appearance</RootNamespace>
     <PluginId>better-ui</PluginId>
     <PluginName>BetterUI</PluginName>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <PluginDescription>Modern dark and light themes, accent colors, type scaling, and interface density for AssetEditor.</PluginDescription>
     <PluginAuthor>Szy-Cathay</PluginAuthor>
     <AssetEditorBuiltInPlugin>false</AssetEditorBuiltInPlugin>

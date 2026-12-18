@@ -6,6 +6,7 @@ using System.Windows.Data;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Threading;
+using AssetEditor.ViewModels;
 using AssetEditor.Views;
 using Editors.Appearance;
 using Editors.Appearance.Compatibility;
@@ -16,6 +17,7 @@ using ICSharpCode.AvalonEdit.Folding;
 using ICSharpCode.AvalonEdit.Highlighting;
 using ICSharpCode.AvalonEdit.Search;
 using Microsoft.Extensions.DependencyInjection;
+using Shared.Core.Plugins;
 using Shared.Core.Services;
 using Shared.Core.Settings;
 using Shared.Ui.BaseDialogs.PackFileTree;
@@ -30,6 +32,7 @@ public partial class ThemeTests
 {
     private Application _app = null!;
     private AppearanceTheme _theme = null!;
+    private ApplicationSettingsService _store = null!;
     private ServiceProvider _services = null!;
     private LocalizationManager _language = null!;
 
@@ -41,7 +44,10 @@ public partial class ThemeTests
         _language = new LocalizationManager(new[] { new LanguageResources(AppearancePlugin.Id, typeof(AppearancePlugin).Assembly) }, null);
         Assert.That(File.Exists(Path.Combine(AppContext.BaseDirectory, "Language_Cn.json")), Is.True, "Expected the host language assets beside the test assembly.");
         _language.LoadLanguage("cn");
-        _services = new ServiceCollection().AddSingleton(_language).BuildServiceProvider();
+        _services = new ServiceCollection().AddSingleton(_language)
+            .AddTransient(_ => _theme)
+            .AddTransient(_ => _store.GetPluginSettings<AppearanceSettings>(AppearancePlugin.Id))
+            .BuildServiceProvider();
         _app = new TestApplication(_services) { ShutdownMode = ShutdownMode.OnExplicitShutdown };
     }
 
@@ -54,7 +60,8 @@ public partial class ThemeTests
         merged.Add(HostDictionary("Themes/ControlColours.xaml"));
         merged.Add(HostDictionary("Themes/Controls.xaml"));
         merged.Add(Dictionary("/Shared.Ui;component/Common/ValueConverters/CommonConverters.xaml"));
-        _theme = new AppearanceTheme(() => typeof(AssetEditor.App).Assembly.GetName().Version);
+        _store = new ApplicationSettingsService();
+        _theme = new AppearanceTheme();
     }
 
     [TearDown]
@@ -80,7 +87,7 @@ public partial class ThemeTests
     {
         var merged = _app.Resources.MergedDictionaries;
         var original = merged.ToArray();
-        var host = HostTheme.Capture(_app.Resources, HostTheme.SupportedVersion, ThemeType.DarkTheme);
+        var host = HostTheme.Capture(_app.Resources, ThemeType.DarkTheme);
 
         Apply(new AppearanceSettings());
         var overlay = merged.Last();
@@ -279,7 +286,7 @@ public partial class ThemeTests
     [Test]
     public void Captured_brush_and_style_recover_when_the_user_disables_the_theme()
     {
-        var nativeBrush = HostTheme.Capture(_app.Resources, HostTheme.SupportedVersion, ThemeType.DarkTheme).NativeBrushes["App.Border"];
+        var nativeBrush = HostTheme.Capture(_app.Resources, ThemeType.DarkTheme).NativeBrushes["App.Border"];
         var ordinary = new Button();
         Measure(ordinary);
         var nativeTemplate = ordinary.Template;
@@ -314,16 +321,37 @@ public partial class ThemeTests
         Assert.That(_theme.LastResult.IsDark, Is.False);
         _theme.Apply(new AppearanceSettings { Enabled = false });
         PumpBindings();
-        var native = HostTheme.Capture(_app.Resources, HostTheme.SupportedVersion, ThemeType.LightTheme);
+        var native = HostTheme.Capture(_app.Resources, ThemeType.LightTheme);
         Assert.That(retained.Color, Is.EqualTo(native.NativeBrushes["App.Border"]));
     }
 
-    [Test]
-    public void Previous_host_version_cannot_activate_the_overlay()
+    [TestCase("0.79.0")]
+    [TestCase("0.81.0")]
+    [TestCase("1.0.1")]
+    [TestCase(null)]
+    public void Compatible_resources_allow_startup_and_restore_regardless_of_host_version(string? version)
     {
-        using var previous = new AppearanceTheme(() => new Version(0, 79, 0, 0));
+        using var theme = new AppearanceTheme(() => version is null ? null : Version.Parse(version));
         var original = _app.Resources.MergedDictionaries.ToArray();
-        Assert.That(previous.Apply(new AppearanceSettings()).State, Is.EqualTo(AppearanceState.Failed));
+        new AppearanceStartupTask(theme, new AppearanceSettings()).Run();
+
+        Assert.That(theme.LastResult.State, Is.EqualTo(AppearanceState.Applied), theme.LastResult.Detail);
+        Assert.That(_app.Resources.MergedDictionaries.Last()["Appearance.Focus"], Is.InstanceOf<SolidColorBrush>());
+        var model = new AppearanceViewModel(theme, new AppearanceSettings(), new AppearanceSettings(), _language);
+        Assert.That(model.Compatibility, Does.Contain(version ?? model.Text("UnknownHost")));
+        Assert.That(theme.Apply(new AppearanceSettings { Enabled = false }).State, Is.EqualTo(AppearanceState.Native));
+        Assert.That(_app.Resources.MergedDictionaries, Is.EqualTo(original));
+    }
+
+    [Test]
+    public void Missing_host_dictionary_prevents_startup_without_installing_an_overlay()
+    {
+        _app.Resources.MergedDictionaries.RemoveAt(3);
+        var original = _app.Resources.MergedDictionaries.ToArray();
+        new AppearanceStartupTask(_theme, new AppearanceSettings()).Run();
+
+        Assert.That(_theme.LastResult.State, Is.EqualTo(AppearanceState.Failed));
+        Assert.That(_theme.LastResult.Detail, Does.Contain("theme dictionaries"));
         Assert.That(_app.Resources.MergedDictionaries, Is.EqualTo(original));
     }
 
@@ -485,43 +513,97 @@ public partial class ThemeTests
         main.Close();
     }
 
-    [Test]
-    public void The_settings_window_loads_and_cancel_restores_its_opening_state()
+    private PluginSettingsPageViewModel NewSettingsPage() => new(
+        new PluginSettingsPageRegistration(AppearancePlugin.Id, typeof(AppearanceSettings), typeof(AppearanceSettingsPage)),
+        AppearancePlugin.Name, _store);
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Settings_page_previews_a_copy_and_only_keeps_changes_on_host_save(bool save)
     {
-        Apply(new AppearanceSettings());
-        var store = new ApplicationSettingsService();
-        var model = new AppearanceViewModel(_theme, store, _language);
-        var window = new AppearanceWindow(model);
-        window.Measure(new Size(650, 704));
-        window.Arrange(new Rect(0, 0, 650, 704));
-        Assert.That(window.Title, Is.EqualTo("更好的UI"));
-        var surface = (Border)window.Content;
-        var initialColor = ((SolidColorBrush)surface.Background).Color;
-        model.Preset = AppearancePreset.PaperLight;
-        model.FontScale = 125;
+        var live = _store.GetPluginSettings<AppearanceSettings>(AppearancePlugin.Id);
+        Apply(live);
+        var page = NewSettingsPage();
+        var view = (AppearanceSettingsPage)page.View;
+        var window = OpenInputWindow(view, 650);
+        var preset = (ComboBox)view.FindName("PresetPicker");
+        preset.SetCurrentValue(Selector.SelectedValueProperty, AppearancePreset.PaperLight);
+        ((Slider)view.FindName("ScaleSlider")).SetCurrentValue(RangeBase.ValueProperty, 125d);
+        ((ListBox)view.FindName("AccentPicker")).SetCurrentValue(Selector.SelectedValueProperty, AppearanceAccent.Teal);
+        ((ListBox)view.FindName("DensityPicker")).SetCurrentValue(Selector.SelectedValueProperty, AppearanceDensity.Compact);
         PumpBindings();
-        Assert.That(_theme.Current.Preset, Is.EqualTo(AppearancePreset.PaperLight));
-        Assert.That(((SolidColorBrush)surface.Background).Color, Is.Not.EqualTo(initialColor));
-        Assert.That(window.FindName("PresetPicker"), Is.InstanceOf<ComboBox>());
-        model.Cancel();
-        Assert.That(_theme.Current, Is.EqualTo(new AppearanceSettings()));
+        var expected = new AppearanceSettings { Preset = AppearancePreset.PaperLight, FontScale = 125,
+            Accent = AppearanceAccent.Teal, Density = AppearanceDensity.Compact };
+        Assert.Multiple(() =>
+        {
+            Assert.That(_theme.Current, Is.EqualTo(expected));
+            Assert.That(page.Settings, Is.EqualTo(expected).And.Not.SameAs(live));
+            Assert.That(live, Is.EqualTo(new AppearanceSettings()));
+            Assert.That(view.DataContext, Is.SameAs(page.Settings));
+        });
+
+        // The native Save button closes the window in Click, then executes its command.
         window.Close();
+        if (save)
+            Assert.That(page.Apply(_store), Is.True);
+        PumpBindings();
+        var retained = save ? expected : new AppearanceSettings();
+        Assert.That(_theme.Current, Is.EqualTo(retained));
+        var reloaded = new ApplicationSettingsService();
+        reloaded.LoadFromJson(_store.ToJson());
+        Assert.That(reloaded.GetPluginSettings<AppearanceSettings>(AppearancePlugin.Id), Is.EqualTo(retained));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Native_restore_is_a_preview_until_saved_and_can_be_reenabled(bool save)
+    {
+        var live = _store.GetPluginSettings<AppearanceSettings>(AppearancePlugin.Id);
+        Apply(live);
+        var page = NewSettingsPage();
+        var view = (AppearanceSettingsPage)page.View;
+        var window = OpenInputWindow(view, 650);
+        ((Button)view.FindName("RestoreNativeButton")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        PumpBindings();
+        Assert.That(_theme.Current.Enabled, Is.False);
+        Assert.That(_app.Resources.MergedDictionaries.Count, Is.EqualTo(4));
+        Assert.That(live.Enabled, Is.True);
+        if (save)
+            Assert.That(page.Apply(_store), Is.True);
+        window.Close();
+        PumpBindings();
+        Assert.That(_theme.Current.Enabled, Is.EqualTo(!save));
+        Assert.That(live.Enabled, Is.EqualTo(!save));
+
+        if (save)
+        {
+            var next = NewSettingsPage();
+            var nextView = (AppearanceSettingsPage)next.View;
+            var reopened = OpenInputWindow(nextView, 650);
+            ((CheckBox)nextView.FindName("EnabledToggle")).SetCurrentValue(ToggleButton.IsCheckedProperty, true);
+            PumpBindings();
+            Assert.That(_theme.Current.Enabled, Is.True);
+            Assert.That(next.Apply(_store), Is.True);
+            reopened.Close();
+            PumpBindings();
+            Assert.That(live.Enabled && _theme.Current.Enabled, Is.True);
+        }
     }
 
     [Test]
-    public void Native_restore_is_immediate_even_when_the_host_cannot_save()
+    public void Newer_schema_is_read_only_and_preserves_unknown_fields_on_host_save()
     {
-        Apply(new AppearanceSettings());
-        var store = new ApplicationSettingsService { AllowSettingsUpdate = false };
-        var model = new AppearanceViewModel(_theme, store, new LocalizationManager([], null));
-        Assert.That(model.RestoreNative(), Is.False);
-        model.Cancel();
-        Assert.Multiple(() =>
-        {
-            Assert.That(_theme.Current.Enabled, Is.False);
-            Assert.That(_app.Resources.MergedDictionaries.Count, Is.EqualTo(4));
-            Assert.That(store.GetPluginSettings<AppearanceSettings>(AppearancePlugin.Id).Enabled, Is.True);
-        });
+        _store.LoadFromJson("""{"Plugins":{"better-ui":{"SchemaVersion":2,"CustomData":"keep"}}}""");
+        var live = _store.GetPluginSettings<AppearanceSettings>(AppearancePlugin.Id);
+        Assert.That(_theme.Apply(live).State, Is.EqualTo(AppearanceState.Native));
+        var page = NewSettingsPage();
+        var model = new AppearanceViewModel(_theme, live, (AppearanceSettings)page.Settings, _language);
+        model.Enabled = true;
+        model.FontScale = 120;
+        Assert.That(model.CanEdit, Is.False);
+        Assert.That(page.Apply(_store), Is.False);
+        Assert.That(_theme.Current.Enabled, Is.False);
+        Assert.That(_store.ToJson(), Does.Contain("\"CustomData\": \"keep\""));
     }
 
     [Test]

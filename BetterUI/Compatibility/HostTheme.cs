@@ -9,8 +9,8 @@ namespace Editors.Appearance.Compatibility;
 
 internal sealed class HostTheme
 {
-    public const string Baseline = "c4e82b8c1e552ff5e7cadd789fe5c1e48e2cbfbd";
-    public static readonly Version SupportedVersion = new(0, 80, 0);
+    public const string BaselineCommit = "c4e82b8c1e552ff5e7cadd789fe5c1e48e2cbfbd";
+    public const string BaselineVersion = "0.80.0";
     private static readonly Lazy<BrushMap> Map = new(LoadMap);
 
     public ResourceDictionary Palette { get; }
@@ -50,12 +50,8 @@ internal sealed class HostTheme
         .Select(assembly => assembly.GetName())
         .FirstOrDefault(name => name.Name == "AssetEditor")?.Version;
 
-    public static HostTheme Capture(ResourceDictionary resources, Version? version, ThemeType currentTheme)
+    public static HostTheme Capture(ResourceDictionary resources, ThemeType currentTheme)
     {
-        if (version is null || version.Major != SupportedVersion.Major ||
-            version.Minor != SupportedVersion.Minor || version.Build != SupportedVersion.Build)
-            throw new NotSupportedException($"AssetEditor {version?.ToString() ?? "unknown"} is outside the verified appearance baseline.");
-
         var merged = resources.MergedDictionaries;
         if (merged.Count < 4 ||
             !HasSource(merged[0], $"/ColourDictionaries/{currentTheme}.xaml") ||

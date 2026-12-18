@@ -58,11 +58,6 @@ internal sealed class WindowChromeStyles(ThemeStyles styles)
         try
         {
             TrackFocus(window, layout);
-            if (window.GetType().FullName == "Editors.Appearance.Settings.AppearanceWindow")
-            {
-                _windows.Add(window, layout);
-                return;
-            }
             window.ApplyTemplate();
             var main = window.GetType().FullName == "AssetEditor.Views.MainWindow";
             if (!main)

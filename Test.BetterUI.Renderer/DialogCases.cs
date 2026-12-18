@@ -2,10 +2,10 @@ using System.IO;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using Shared.Ui.BaseDialogs;
 using Microsoft.Extensions.DependencyInjection;
-using Shared.Core.Services;
-using Shared.Core.Settings;
+using AssetEditor.ViewModels;
 
 namespace Test.Appearance.Renderer;
 
@@ -14,9 +14,10 @@ internal enum SettingsPage
     General,
     Installed,
     Browse,
+    BetterUI,
 }
 
-internal sealed class DialogCases(IServiceProvider services, Window owner, Assembly plugin, object theme, EditorFixtures fixtures)
+internal sealed class DialogCases(IServiceProvider services, Window owner, EditorFixtures fixtures)
 {
     public static Type[] FindWindows(Assembly plugin, string hostBin)
     {
@@ -40,7 +41,6 @@ internal sealed class DialogCases(IServiceProvider services, Window owner, Assem
             var provider = scope.ServiceProvider;
             var window = type.Name switch
             {
-                "AppearanceWindow" => CreateAppearanceWindow(type, provider),
                 "ControllerHostWindow" => CreateTextureDetailsWindow(),
                 _ => (Window)Resolve(type, provider),
             };
@@ -59,20 +59,33 @@ internal sealed class DialogCases(IServiceProvider services, Window owner, Assem
         }
     }
 
-    internal static (TabControl Outer, TabControl Plugins) SettingsTabs(Window window)
+    internal static (TabControl Outer, TabItem PluginPage, TabControl Plugins) SettingsTabs(Window window)
     {
         var outer = LogicalChild<TabControl>(window)
             ?? throw new InvalidOperationException("The real Settings window has no General and Plugins tabs.");
-        if (outer.Items[1] is not TabItem { Content: Grid page } ||
-            page.Children.OfType<TabControl>().SingleOrDefault() is not { } plugins)
-            throw new InvalidOperationException("The real Plugins page has no Installed and Browse tabs.");
-        return (outer, plugins);
+        foreach (var tab in outer.Items.OfType<TabItem>())
+        {
+            if (tab.Content is Grid page && page.Children.OfType<TabControl>().FirstOrDefault() is { } plugins &&
+                plugins.Items.OfType<TabItem>().Any(item => item.Content is Grid grid &&
+                    BindingOperations.GetBinding(grid, FrameworkElement.DataContextProperty)?.Path.Path == "PluginBrowser"))
+                return (outer, tab, plugins);
+        }
+        throw new InvalidOperationException("The real Plugins page has no Installed and Browse tabs.");
     }
 
     internal static void SelectSettingsPage(Window window, SettingsPage page)
     {
-        var (outer, plugins) = SettingsTabs(window);
-        outer.SelectedIndex = page == SettingsPage.General ? 0 : 1;
+        var (outer, pluginPage, plugins) = SettingsTabs(window);
+        if (page == SettingsPage.BetterUI)
+        {
+            var settings = (SettingsViewModel)window.DataContext;
+            settings.SelectedPluginSettingsPage = settings.PluginSettingsPages.Single(item => item.PluginId == "better-ui");
+            outer.SelectedItem = outer.Items.OfType<TabItem>().Single(tab => tab.Content is Grid grid &&
+                grid.Children.OfType<ListBox>().Any(list =>
+                    BindingOperations.GetBinding(list, ItemsControl.ItemsSourceProperty)?.Path.Path == "PluginSettingsPages"));
+            return;
+        }
+        outer.SelectedItem = page == SettingsPage.General ? outer.Items[0] : pluginPage;
         if (page != SettingsPage.General)
             plugins.SelectedIndex = page == SettingsPage.Installed ? 0 : 1;
     }
@@ -90,15 +103,6 @@ internal sealed class DialogCases(IServiceProvider services, Window owner, Assem
             Height = 600,
             Content = view,
         };
-    }
-
-    private Window CreateAppearanceWindow(Type type, IServiceProvider provider)
-    {
-        var modelType = plugin.GetType("Editors.Appearance.Settings.AppearanceViewModel", true)!;
-        var model = Activator.CreateInstance(modelType, theme, provider.GetRequiredService<ApplicationSettingsService>(),
-            provider.GetRequiredService<LocalizationManager>());
-        return (Window)Activator.CreateInstance(type, BindingFlags.Instance | BindingFlags.NonPublic,
-            null, [model], null)!;
     }
 
     private static Type? ModelType(Type window)

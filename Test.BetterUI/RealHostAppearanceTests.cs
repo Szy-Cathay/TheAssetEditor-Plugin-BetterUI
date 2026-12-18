@@ -39,7 +39,7 @@ public class RealHostAppearanceTests
 
     [TestCase("AudioEditor-MenuOpen", 2)]
     [TestCase("AnimationBatchExporter", 2)]
-    [TestCase("SettingsWindow", 6)]
+    [TestCase("SettingsWindow", 8)]
     [TestCase("AboutWindow", 2)]
     [TestCase("SaveDialogWindow", 2)]
     [TestCase("ImportWindow", 2)]

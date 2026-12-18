@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Editors.Appearance.Settings;
@@ -24,6 +25,9 @@ public sealed record AppearanceSettings
     public AppearanceAccent Accent { get; set; } = AppearanceAccent.Blue;
     public AppearanceDensity Density { get; set; } = AppearanceDensity.Standard;
     public int FontScale { get; set; } = 100;
+
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? OtherFields { get; set; }
 
     internal AppearanceSettings Normalized() => this with
     {

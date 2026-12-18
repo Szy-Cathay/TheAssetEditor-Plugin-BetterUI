@@ -121,12 +121,11 @@ internal static class LayoutAudit
     private static IEnumerable<string> InspectChrome(Window window, FrameworkElement[] nodes)
     {
         var isMain = window.GetType().FullName == "AssetEditor.Views.MainWindow";
-        var isAppearance = window.GetType().Name == "AppearanceWindow";
-        if (!isMain && !isAppearance && window.Content is FrameworkElement client &&
+        if (!isMain && window.Content is FrameworkElement client &&
             new[] { client.Margin.Left, client.Margin.Top, client.Margin.Right, client.Margin.Bottom }.Any(edge => edge < 7.9))
             yield return $"ClientTouchesWindowEdge {window.GetType().Name} {client.Margin}";
 
-        foreach (var caption in nodes.OfType<FrameworkElement>().Where(node => node.IsVisible && node.Name is "titlebar" or "AppearanceTitleBar"))
+        foreach (var caption in nodes.OfType<FrameworkElement>().Where(node => node.IsVisible && node.Name == "titlebar"))
         {
             if (Math.Abs(caption.ActualHeight - 32) > Epsilon)
                 yield return $"CaptionHeight {window.GetType().Name} {caption.ActualHeight}";
@@ -135,7 +134,7 @@ internal static class LayoutAudit
             if (actual is not SolidColorBrush title || expected == null || title.Color != expected.Color)
                 yield return $"CaptionBackgroundMismatch {window.GetType().Name} {actual}/{expected}";
             foreach (var button in CaptureSurface.Elements(caption).OfType<Button>().Where(button => button.IsVisible &&
-                         (button.Parent == caption || button.Name == "AppearanceCloseButton") && !button.IsMouseOver))
+                         button.Parent == caption && !button.IsMouseOver))
             {
                 if (button.Template?.FindName("CaptionFace", button) is not Border face ||
                     face.Background is not SolidColorBrush fill || fill.Color.A != 0 &&
@@ -290,7 +289,7 @@ internal static class LayoutAudit
             if (row.Children is not [ContentControl warning, Label label, Border { Child: FrameworkElement field }] ||
                 row.Margin.Bottom != 6 || label.Width != 108 || label.Margin.Right != 8 ||
                 label.FontWeight != FontWeights.Normal ||
-                BindingOperations.GetBinding(label, ContentControl.ContentProperty)?.Path.Path != "FieldName" ||
+                !HasFieldNameBinding(label) ||
                 BindingOperations.GetBinding(warning, UIElement.VisibilityProperty)?.Path.Path != "IsValid")
             {
                 yield return "Metadata field alignment, original label binding or divider removal failed.";
@@ -308,6 +307,11 @@ internal static class LayoutAudit
                      CaptureSurface.Elements(vector).OfType<TextBox>().Select(box => box.Tag).ToArray() is not ["X", "Y", "Z"])
                 yield return $"Metadata axes are missing or fixed-width for {label.Content}.";
         }
+
+        static bool HasFieldNameBinding(Label label) => label.Content is TextBlock caption
+            ? caption.TextWrapping == TextWrapping.Wrap &&
+              BindingOperations.GetBinding(caption, TextBlock.TextProperty)?.Path.Path == "FieldName"
+            : BindingOperations.GetBinding(label, ContentControl.ContentProperty)?.Path.Path == "FieldName";
     }
 
     internal static IEnumerable<string> SkeletonScrollWidth(Visibility collapsed, Visibility expanded, double delta)

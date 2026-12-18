@@ -75,10 +75,14 @@ try {
     $zip.Dispose()
 }
 $manifest = Get-Content -LiteralPath (Join-Path $pluginBin 'plugin.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$buildManifest = Get-Content -LiteralPath (Join-Path $plugin 'bin/Release/net10.0-windows/plugin.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $hostVersion = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $hostBin 'AssetEditor.dll')).Version.ToString(3)
 if ($manifest.id -cne 'better-ui' -or $manifest.version -cne $version -or $manifest.entryAssembly -cne $expected[0] -or
-    $manifest.assetEditorVersion -cne $hostVersion) {
-    throw "Package manifest does not match BetterUI $version and AssetEditor $hostVersion."
+    !$manifest.assetEditorVersion -or $manifest.assetEditorVersion -cne $buildManifest.assetEditorVersion) {
+    throw "Package manifest does not match the local BetterUI $version build."
+}
+if ($manifest.assetEditorVersion -cne $hostVersion) {
+    Write-Warning "Testing a plugin built for AssetEditor $($manifest.assetEditorVersion) on AssetEditor $hostVersion."
 }
 $dllHash = (Get-FileHash -LiteralPath (Join-Path $pluginBin $expected[0]) -Algorithm SHA256).Hash.ToLowerInvariant()
 if ($dllHash -cne (Get-FileHash -LiteralPath $releaseDll -Algorithm SHA256).Hash.ToLowerInvariant()) {

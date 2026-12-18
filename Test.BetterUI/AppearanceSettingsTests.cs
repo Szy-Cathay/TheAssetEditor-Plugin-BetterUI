@@ -5,7 +5,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Shared.Core.Plugins;
 using Shared.Core.Services;
 using Shared.Core.Settings;
-using Shared.Core.ToolCreation;
 
 namespace Test.Appearance;
 
@@ -22,7 +21,7 @@ public class AppearanceSettingsTests
     }
 
     [Test]
-    public void Registrar_adds_view_menu_startup_and_serializes_only_its_settings_section()
+    public void Registrar_adds_only_the_settings_page_and_startup_and_preserves_other_settings()
     {
         var store = new ApplicationSettingsService();
         store.LoadFromJson("""{ "Theme": "LightTheme", "Plugins": { "another-plugin": { "Count": 2 } } }""");
@@ -47,10 +46,10 @@ public class AppearanceSettingsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(registrar.MenuItems.Select(x => (x.Menu, x.LanguageKey)),
-                Is.EqualTo(new[] { (MainMenu.View, "MenuBar.Appearance.Open") }));
+            Assert.That(registrar.MenuItems, Is.Empty);
+            Assert.That(provider.GetRequiredService<PluginSettingsPageRegistration>(),
+                Is.EqualTo(new PluginSettingsPageRegistration(AppearancePlugin.Id, typeof(AppearanceSettings), typeof(AppearanceSettingsPage))));
             Assert.That(provider.GetRequiredService(task.TaskType), Is.InstanceOf<IStartupTask>());
-            Assert.That(provider.GetRequiredService(registrar.MenuItems.Single().CommandType), Is.Not.Null);
             Assert.That(reloaded.GetPluginSettings<AppearanceSettings>(AppearancePlugin.Id), Is.EqualTo(appearance));
             Assert.That(reloaded.CurrentSettings.Theme, Is.EqualTo(ThemeType.LightTheme));
             Assert.That(reloaded.CurrentSettings.Plugins["another-plugin"].GetProperty("Count").GetInt32(), Is.EqualTo(2));

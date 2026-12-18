@@ -2,7 +2,6 @@ using System.IO;
 using System.Reflection;
 using System.Text.Json;
 using Editors.Appearance;
-using Editors.Appearance.Compatibility;
 using Shared.Core.Plugins;
 
 namespace Test.Appearance;
@@ -25,9 +24,8 @@ public class PluginManifestTests
             Assert.That(manifest.Id, Is.EqualTo("better-ui").And.EqualTo(info.Id));
             Assert.That(manifest.Name, Is.EqualTo("BetterUI").And.EqualTo(info.Name));
             Assert.That(assembly.GetName().Name, Is.EqualTo("BetterUI"));
-            Assert.That(manifest.Version, Is.EqualTo(version).And.EqualTo("1.0.0"));
-            Assert.That(manifest.AssetEditorVersion, Is.EqualTo(hostVersion).And.EqualTo(HostTheme.SupportedVersion.ToString(3)));
-            Assert.That(hostVersion, Is.EqualTo("0.80.0"));
+            Assert.That(manifest.Version, Is.EqualTo(version).And.EqualTo("1.0.1"));
+            Assert.That(manifest.AssetEditorVersion, Is.EqualTo(hostVersion));
             Assert.That(manifest.EntryAssembly, Is.EqualTo("BetterUI.dll"));
             Assert.That(manifest.DependsOn, Is.Empty);
             Assert.That(manifest.Description, Is.EqualTo("Modern dark and light themes, accent colors, type scaling, and interface density for AssetEditor."));
@@ -54,10 +52,8 @@ public class PluginManifestTests
             Assert.That(translations[1].Keys, Is.EquivalentTo(translations[0].Keys));
             Assert.That(translations[2].Keys, Is.EquivalentTo(translations[0].Keys));
             Assert.That(translations.SelectMany(dict => dict.Values).Any(string.IsNullOrWhiteSpace), Is.False);
-            Assert.That(translations.Select(dict => dict["MenuBar.Appearance.Open"]),
-                Is.EqualTo(new[] { "BetterUI…", "更好的UI…", "BetterUI…" }));
-            Assert.That(translations.Select(dict => dict["Appearance.Title"]),
-                Is.EqualTo(new[] { "BetterUI", "更好的UI", "BetterUI" }));
+            Assert.That(translations[0].Keys, Does.Contain("Appearance.SaveHint").And.Not.Contain("MenuBar.Appearance.Open"));
+            Assert.That(translations[0].Keys.Any(key => key.StartsWith("Appearance.Preview", StringComparison.Ordinal)), Is.False);
             Assert.That(translations[2]["Appearance.Kitbash.Outliner"], Is.EqualTo("Scène"));
         });
     }

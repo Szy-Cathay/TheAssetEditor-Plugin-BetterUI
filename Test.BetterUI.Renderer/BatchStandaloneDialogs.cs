@@ -1,6 +1,8 @@
 using System.IO;
 using System.Reflection;
 using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
@@ -29,6 +31,7 @@ internal sealed partial class RenderRun
         ("SettingsWindow-General", "AssetEditor.Views.Settings.SettingsWindow", false),
         ("SettingsWindow-Installed", "AssetEditor.Views.Settings.SettingsWindow", false),
         ("SettingsWindow-Browse", "AssetEditor.Views.Settings.SettingsWindow", false),
+        ("SettingsWindow-BetterUI", "AssetEditor.Views.Settings.SettingsWindow", false),
         ("AboutWindow", "AssetEditor.Views.About.AboutWindow", false),
         ("SaveDialogWindow", "Editors.KitbasherEditor.ChildEditors.SaveDialog.SaveDialogWindow", false),
         ("ImportWindow", "Editors.Shared.Core.ImportExport.Importing.ImportWindow", false),
@@ -55,7 +58,7 @@ internal sealed partial class RenderRun
         if (filter == null || filter == "AnimationBatchExporter")
             CaptureBalancedExporter(themeName, editors.Single(info => info.Id.Value == "AnimationBatchExporter_Editor"), trace);
 
-        var factory = new DialogCases(_services, _main, _plugin, _theme, _fixtures);
+        var factory = new DialogCases(_services, _main, _fixtures);
         foreach (var (name, typeName, extra) in StandaloneDialogs)
         {
             if (filter == null ? extra : filter == "CommonDialogs" ? !extra :
@@ -67,6 +70,7 @@ internal sealed partial class RenderRun
             {
                 "SettingsWindow-Installed" => SettingsPage.Installed,
                 "SettingsWindow-Browse" => SettingsPage.Browse,
+                "SettingsWindow-BetterUI" => SettingsPage.BetterUI,
                 _ => SettingsPage.General,
             };
             DialogLayoutSnapshot? baseline = null;
@@ -102,6 +106,9 @@ internal sealed partial class RenderRun
             });
         }
 
+        if (filter is null or "SettingsWindow" or "SettingsWindow-BetterUI")
+            CheckAppearanceSettings(factory, windows.Single(type => type.Name == "SettingsWindow"));
+
         if (filter == null)
             foreach (var (key, images) in crops)
                 ComposeDocumentDetail(themeName, key, images);
@@ -114,9 +121,77 @@ internal sealed partial class RenderRun
         };
     }
 
+    private void CheckAppearanceSettings(DialogCases factory, Type windowType)
+    {
+        var store = _services.GetRequiredService<ApplicationSettingsService>();
+        if (store.AllowSettingsUpdate)
+            throw new InvalidOperationException("The settings test requires file writes to be disabled.");
+        var live = store.GetPluginSettings("better-ui", _settingsType);
+        var original = store.CreatePluginSettingsCopy("better-ui", _settingsType);
+        object Current() => _theme.GetType().GetProperty("Current")!.GetValue(_theme)!;
+
+        Window Open()
+        {
+            _windowErrors.Clear();
+            var window = factory.Create(windowType);
+            CaptureSurface.ShowDialogOffscreen(window);
+            DialogCases.SelectSettingsPage(window, SettingsPage.BetterUI);
+            CaptureSurface.Pump();
+            return window;
+        }
+
+        static T Control<T>(Window window, string name) where T : FrameworkElement =>
+            CaptureSurface.Elements(window).OfType<T>().Single(node => node.IsVisible && node.Name == name);
+
+        void Save(Window window)
+        {
+            var save = CaptureSurface.Elements(window).OfType<Button>().Single(button =>
+                BindingOperations.GetBinding(button, ButtonBase.CommandProperty)?.Path.Path == "SaveCommand");
+            // Exercise both the host's Click handler and its command, in WPF's actual order.
+            ((IInvokeProvider)new ButtonAutomationPeer(save)).Invoke();
+            CaptureSurface.Pump();
+            var confirmation = $"{_language.Get("SettingsWindow.SavedTitle")}: {_language.Get("SettingsWindow.RestartNeeded")}";
+            if (window.IsVisible || !_windowErrors.SequenceEqual([confirmation]) || !Current().Equals(live))
+                throw new InvalidOperationException($"The host Save command did not retain the appearance. {string.Join(", ", _windowErrors)}");
+            var reloaded = new ApplicationSettingsService();
+            reloaded.LoadFromJson(store.ToJson());
+            if (!reloaded.GetPluginSettings("better-ui", _settingsType).Equals(live))
+                throw new InvalidOperationException("BetterUI did not round-trip through the host settings JSON.");
+        }
+
+        var preview = Open();
+        Control<Slider>(preview, "ScaleSlider").SetCurrentValue(RangeBase.ValueProperty, 125d);
+        DialogCases.SelectSettingsPage(preview, SettingsPage.General);
+        CaptureSurface.Pump();
+        if (!original.Equals(live) || !Equals(_settingsType.GetProperty("FontScale")!.GetValue(Current()), 125))
+            throw new InvalidOperationException("Switching tabs lost the preview or changed the live settings.");
+        preview.Close();
+        CaptureSurface.Pump();
+        if (!original.Equals(Current()) || !original.Equals(live) || _windowErrors.Count != 0)
+            throw new InvalidOperationException("Closing without saving did not restore the opening appearance.");
+
+        var disable = Open();
+        ((IInvokeProvider)new ButtonAutomationPeer(Control<Button>(disable, "RestoreNativeButton"))).Invoke();
+        CaptureSurface.Pump();
+        if (!original.Equals(live) || !Equals(_settingsType.GetProperty("Enabled")!.GetValue(Current()), false))
+            throw new InvalidOperationException("Restoring the native UI did not preview the change.");
+        Save(disable);
+
+        var enable = Open();
+        var toggle = Control<CheckBox>(enable, "EnabledToggle");
+        if (toggle.IsChecked != false)
+            throw new InvalidOperationException("Reopening settings lost the saved disabled state.");
+        toggle.SetCurrentValue(ToggleButton.IsCheckedProperty, true);
+        CaptureSurface.Pump();
+        Save(enable);
+        if (!original.Equals(live))
+            throw new InvalidOperationException("Re-enabling BetterUI changed its other settings.");
+        DemandActiveTheme();
+    }
+
     private void CheckBrowseInteraction(Window window, List<string> issues)
     {
-        var (_, plugins) = DialogCases.SettingsTabs(window);
+        var (_, _, plugins) = DialogCases.SettingsTabs(window);
         var browsePage = (Grid)((TabItem)plugins.Items[1]).Content;
         var browser = (PluginBrowserViewModel)browsePage.DataContext;
         var nodes = NativeLayoutSnapshot.Logical((FrameworkElement)window.Content).ToArray();
@@ -356,13 +431,27 @@ internal sealed partial class RenderRun
                 button.Height == 30 && button.Background is SolidColorBrush brush &&
                 root.TryFindResource("Appearance.Focus") is SolidColorBrush accent && brush.Color == accent.Color))
             problems.Add("The visible primary action has no borderless accent.");
-        if (name == "SettingsWindow-General" && nodes.OfType<Border>().Count(item => item.Name == "AppearanceSettingsSection") != 4)
-            problems.Add("General settings did not materialize the four rounded sections.");
         if (name.StartsWith("SettingsWindow-", StringComparison.Ordinal))
         {
-            var (outerTabs, innerTabs) = DialogCases.SettingsTabs(window);
+            var (outerTabs, _, innerTabs) = DialogCases.SettingsTabs(window);
+            if (name == "SettingsWindow-General")
+            {
+                var general = (Grid)((ScrollViewer)((TabItem)outerTabs.Items[0]).Content).Content;
+                if (general.RowDefinitions.Count == 0 ||
+                    nodes.OfType<Border>().Count(item => item.Name == "AppearanceSettingsSection") != general.RowDefinitions.Count)
+                    problems.Add("General settings did not materialize a rounded section for every row.");
+            }
             if (!HasStyledTabs(outerTabs) || (innerTabs.IsVisible && !HasStyledTabs(innerTabs)))
                 problems.Add("Settings tabs do not use the horizontal inspector header style.");
+            if (name == "SettingsWindow-BetterUI")
+            {
+                if (!nodes.OfType<ListBox>().Any(list => list.SelectedItem is PluginSettingsPageViewModel
+                    { PluginId: "better-ui", Name: "BetterUI" }))
+                    problems.Add("BetterUI is missing from the host's plugin settings list.");
+                foreach (var control in new[] { "EnabledToggle", "PresetPicker", "AccentPicker", "DensityPicker", "ScaleSlider", "RestoreNativeButton" })
+                    if (!nodes.Any(node => node.Name == control && node.IsEnabled))
+                        problems.Add($"Missing or disabled BetterUI control: {control}");
+            }
         }
         if (name is "SettingsWindow-Installed" or "SettingsWindow-Browse")
         {

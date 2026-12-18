@@ -268,7 +268,7 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
             : filter != null || !showcase
             ? _cases.Count != 0
             : dialogBatch
-                ? _cases.Count == 30 && _nativeChecks.Count == 30 && _runtimeChecks.Count == 30 && _closeups.Count == 6
+                ? _cases.Count == 32 && _nativeChecks.Count == 32 && _runtimeChecks.Count == 32 && _closeups.Count == 6
             : documents
                 ? _cases.Count == 22 && _nativeChecks.Count == 22 && _closeups.Count == 10
             : visual
@@ -413,13 +413,13 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
             });
         }
 
-        var factory = new DialogCases(_services, _main, _plugin, _theme, _fixtures);
+        var factory = new DialogCases(_services, _main, _fixtures);
         foreach (var windowType in windows)
         {
             var viewName = windowType.FullName!;
             Capture(theme, windowType.Name, viewName, _ => factory.Create(windowType), filter, trace);
             if (windowType.Name == "SettingsWindow")
-                foreach (var page in new[] { SettingsPage.Installed, SettingsPage.Browse })
+                foreach (var page in new[] { SettingsPage.Installed, SettingsPage.Browse, SettingsPage.BetterUI })
                     Capture(theme, $"SettingsWindow-{page}", viewName, _ => factory.Create(windowType, page), filter, trace);
         }
         if (theme is "dark" or "light")
@@ -441,10 +441,11 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
         CaptureWorkspaceTabs(theme, editors, manager, filter, trace, showcase: true);
         var kitbash = editors.Single(info => info.Id.Value == "Kitbash_Editor");
         RenderKitbash(theme, kitbash, manager, filter, trace);
-        var factory = new DialogCases(_services, _main, _plugin, _theme, _fixtures);
-        foreach (var type in windows.Where(type => type.Name == "AppearanceWindow" ||
-                     (theme == "dark" && type.Name == "SettingsWindow")))
+        var factory = new DialogCases(_services, _main, _fixtures);
+        var type = windows.Single(type => type.Name == "SettingsWindow");
+        if (theme == "dark")
             Capture(theme, type.Name, type.FullName!, _ => factory.Create(type), filter, trace);
+        Capture(theme, "SettingsWindow-BetterUI", type.FullName!, _ => factory.Create(type, SettingsPage.BetterUI), filter, trace);
     }
 
     private void RenderKitbash(string theme, EditorInfo info, IEditorManager manager, string? filter, BindingTrace trace)

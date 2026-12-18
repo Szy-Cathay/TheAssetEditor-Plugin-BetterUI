@@ -61,16 +61,51 @@ public partial class ThemeTests
         }
     }
 
+    [Test]
+    public void Additional_settings_actions_and_tabs_do_not_displace_save_or_plugins()
+    {
+        var window = new SettingsWindow();
+        var (root, outer, plugins) = SettingsTree(window);
+        var save = SaveButton(root);
+        var originalWidth = save.MinWidth;
+        var reset = new Button { Content = "Reset" };
+        root.Children.Insert(0, reset);
+        var unrelated = new TabControl { Items = { new TabItem(), new TabItem() } };
+        outer.Items.Insert(1, new TabItem { Content = new Grid { Children = { unrelated } } });
+        outer.Items.Add(new TabItem { Content = new Grid() });
+        var inner = plugins.Children.OfType<TabControl>().Single();
+        var originalTemplate = inner.ReadLocalValue(Control.TemplateProperty);
+        var edits = new LayoutEdits();
+        try
+        {
+            Assert.That(StandaloneStyles(edits).Apply(window), Is.True);
+            Assert.Multiple(() =>
+            {
+                Assert.That(save.MinWidth, Is.EqualTo(104));
+                Assert.That(reset.ReadLocalValue(FrameworkElement.MinWidthProperty), Is.SameAs(DependencyProperty.UnsetValue));
+                Assert.That(inner.ReadLocalValue(Control.TemplateProperty), Is.Not.SameAs(originalTemplate));
+                Assert.That(unrelated.ReadLocalValue(Control.TemplateProperty), Is.SameAs(DependencyProperty.UnsetValue));
+            });
+        }
+        finally
+        {
+            edits.Restore();
+            window.Close();
+        }
+        Assert.That(save.MinWidth, Is.EqualTo(originalWidth));
+        Assert.That(inner.ReadLocalValue(Control.TemplateProperty), Is.SameAs(originalTemplate));
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public void Legacy_or_unknown_plugin_content_keeps_general_and_save_styling(bool legacy)
     {
         var window = new SettingsWindow();
-        var (root, outer, _) = SettingsTree(window);
+        var (root, outer, original) = SettingsTree(window);
         var plugins = new Grid();
         var table = new DataGrid();
         plugins.Children.Add(table);
-        ((TabItem)outer.Items[1]).Content = plugins;
+        ((TabItem)original.Parent).Content = plugins;
         if (legacy)
         {
             plugins.SetBinding(FrameworkElement.DataContextProperty, new Binding("PluginList"));
@@ -85,8 +120,8 @@ public partial class ThemeTests
             Assert.Multiple(() =>
             {
                 Assert.That(root.Name, Is.EqualTo("AppearanceDialogClient"));
-                Assert.That(general.Children.OfType<Border>().Count(card => card.Name == "AppearanceSettingsSection"), Is.EqualTo(4));
-                Assert.That(root.Children.OfType<Button>().Single().MinWidth, Is.EqualTo(104));
+                Assert.That(general.Children.OfType<Border>().Count(card => card.Name == "AppearanceSettingsSection"), Is.EqualTo(general.RowDefinitions.Count));
+                Assert.That(SaveButton(root).MinWidth, Is.EqualTo(104));
                 if (legacy)
                     Assert.That(table.Parent, Is.TypeOf<Border>().With.Property("Name").EqualTo("AppearanceSettingsPluginList"));
                 else
@@ -134,15 +169,19 @@ public partial class ThemeTests
 
     private StandaloneDialogStyles StandaloneStyles(LayoutEdits edits)
     {
-        var host = HostTheme.Capture(_app.Resources, HostTheme.SupportedVersion, ThemeType.DarkTheme);
+        var host = HostTheme.Capture(_app.Resources, ThemeType.DarkTheme);
         return new StandaloneDialogStyles(new ThemeStyles(host, new ThemeBrushState(host.NativeBrushes)), edits);
     }
+
+    private static Button SaveButton(Grid root) => root.Children.OfType<Button>().Single(button =>
+        BindingOperations.GetBinding(button, ButtonBase.CommandProperty)?.Path.Path == "SaveCommand");
 
     private static (Grid Root, TabControl Outer, Grid Plugins) SettingsTree(SettingsWindow window)
     {
         var root = (Grid)window.Content;
         var outer = (TabControl)root.Children.OfType<UserControl>().Single().Content;
-        var plugins = (Grid)((TabItem)outer.Items[1]).Content;
+        var plugins = outer.Items.OfType<TabItem>().Select(tab => tab.Content).OfType<Grid>()
+            .Single(grid => grid.Children.OfType<TabControl>().Any());
         return (root, outer, plugins);
     }
 }

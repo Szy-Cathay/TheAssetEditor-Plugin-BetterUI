@@ -1,37 +1,102 @@
-# BetterUI `1.0.1`
+# BetterUI 1.0.1
 
-[中文](README.zh.md) | **English**
+[简体中文](README.zh.md) · **English**
 
-Open **Settings → Plugin settings → BetterUI** to choose Charcoal Dark, Paper Light, or Follow AE. Pick one of five accent colors, select a density level, and adjust font scaling from 90% to 125%. Changes appear in the editor immediately and stay visible as you switch tabs. Click **Save** to keep them or close Settings to restore the previous appearance.
+BetterUI changes how AssetEditor looks. You can switch to a white background, make the text bigger, or give buttons more space.
 
-> [!IMPORTANT]
-> BetterUI `1.0.1` was built against AssetEditor `v0.80` and tested on `v0.80` and `v0.81`. You may see a build version warning on `v0.81`. BetterUI checks the theme resources it needs and no longer disables itself solely because the version differs or is unknown. [Build baseline](https://github.com/donkeyProgramming/TheAssetEditor/tree/c4e82b8c1e552ff5e7cadd789fe5c1e48e2cbfbd) · [Official v0.80 release](https://github.com/donkeyProgramming/TheAssetEditor/releases/tag/v0.80)
+**First time here?** Open AssetEditor (AE). You can install BetterUI right inside the app. No separate download needed.
 
-## Coverage
+**Already installed?** Open **File → Settings → Plugin settings → BetterUI** to change the look.
 
-| Area | Highlights |
+Tested on AE **v0.80** and **v0.81**. The pictures show v0.80. If you need AE, visit the [AssetEditor releases page](https://github.com/donkeyProgramming/TheAssetEditor/releases).
+
+<a id="download-install--rollback"></a>
+
+## Installation and setup
+
+### Step 1. Install BetterUI
+
+1. Click **File** in the top left of AE, then **Settings**.
+2. Click **Plugins**, then **Browse**.
+3. Type `BetterUI` in the **Search** box.
+4. Click **BetterUI** on the left. Check that the author is **Szy-Cathay** and the version is **1.0.1**.
+5. Click **Install** on the right. If you have an older version, click **Update**.
+6. Wait for “Restart AssetEditor to finish” at the bottom. Click **Save** in the bottom right.
+7. Save your work, close AE completely, then open it again. Closing just the Settings window won’t finish the install.
+
+![The Browse tab with BetterUI selected. Install is on the right, and Save is in the bottom right.](docs/browse-en.png)
+
+**Did it work?** Open **File → Settings → Plugins → Installed**. Look for **BetterUI**. If the version is **1.0.1** and the status says **Loaded**, you’re ready to try it.
+
+<details>
+<summary><strong>Can’t find BetterUI? Click here to install it from a ZIP file</strong></summary>
+
+1. [Download better-ui-1.0.1.zip](https://github.com/Szy-Cathay/TheAssetEditor-Plugin-BetterUI/releases/download/v1.0.1/better-ui-1.0.1.zip). **Leave it zipped.**
+2. In AE, open **File → Settings → Plugins → Browse**.
+3. Click **Install from file...** to the right of the search box.
+4. Open the folder where you saved the ZIP (usually **Downloads**), select `better-ui-1.0.1.zip`, then click **Open**.
+5. When you see the restart message, click **Save**. Close AE completely, then open it again.
+
+On the [GitHub release page](https://github.com/Szy-Cathay/TheAssetEditor-Plugin-BetterUI/releases/tag/v1.0.1), the only file you need under **Assets** is `better-ui-1.0.1.zip`. Skip `plugin.json` and `Source code`.
+
+</details>
+
+### Step 2. Try a white background
+
+1. At the top of Settings, click **Plugin settings**, then **BetterUI** on the left. If you closed the window, reopen it with **File → Settings**.
+2. Check **Enable custom appearance** if the box is empty.
+3. Click the arrow next to **Theme preset** and choose **Paper Light**. The background turns light right away.
+4. Like it? Click **Save** in the bottom right. Just trying it out? Click the **×** in the top right of Settings to undo your changes.
+
+![BetterUI settings with Charcoal Dark selected. Open the Theme preset menu to choose Paper Light.](docs/settings-en.png)
+
+### What else can I change?
+
+| I want to… | What to do in BetterUI |
 | --- | --- |
-| MainWindow | 32 DIP custom titlebar, 24 DIP status bar, rounded Pack File Explorer, and seamless active-tab workspace accent frame preserving drag, close, middle-click, and context menus. |
-| Kitbasher | Flat monochrome tool bands, unified Scene Outliner card, Mesh / Material / Animation (and Weight) inspector tabs, and a compact collapsible animation bar with editable texture paths and full-path tooltips. |
-| Batch 1 Animation Editors | Super View, Keyframe Editor, Rider Animation Editor, Animation Retarget Tool, and Skeleton Editor share floating rounded cards, workflow-focused tabs, clean META attributes, and a unified animation bar. |
-| Batch 2 Visual & 3D Editors | BMD, CSC, VFX, Texture Preview, and TWUI with floating rounded cards, Kitbasher-aligned flat monochrome top toolbars, 39 DIP left vertical tool rails for BMD/CSC (preserving CSC's 242×258 Porthole & timeline), and 5-channel Texture Preview. (TWUI editor registration is debug-only in upstream AE.) |
-| Batch 3A Document, Audio & Music Editors | Text / XML / VariantMesh Editor (standalone & embedded), Animation Pack Editor, Meta Editor, Audio Editor & Audio Explorer (with compact menus & waveform transport bar), Campaign Animation Set Editor, Music Project & Music Script Viewer, and Animation Batch Exporter. |
-| Batch 3B Standalone Dialogs | Settings (General, Plugins → Installed / Browse, and Plugin settings → BetterUI), Help → About AssetEditor, Kitbasher Save Dialog, Import & Export Dialogs, MeshFitter / ReRigging / BoneMapping Windows, Pack File Browser / Save / New Pack, Text Input, Selection List, Photo Studio, Pin Tool, Render Settings, and New MetaData Entry. |
+| Use a dark background | Under **Theme preset**, choose **Charcoal Dark**. Choose **Follow AE** to match AE’s current light or dark theme. |
+| Change the blue highlight | Under **Accent color**, pick one of five colors. Try **Amber** to see what changes. |
+| Give buttons more space | Under **Interface density**, pick **Comfortable**. Choose **Compact** to fit more on the screen, or **Standard** for something in between. |
+| Make text bigger | Drag the **Text scale** slider to the right. Try **110%** first. Drag left for smaller text. The range is 90% to 125%. |
+| Get the original look back | Click **Restore native AE**. To use BetterUI again, check **Enable custom appearance**. |
 
-Floating cards are separated by 7 DIP transparent resize gutters whose hover/drag highlight tapers smoothly in both thickness and opacity along the rounded corners. Mouse interaction uses subtle surface/icon feedback while keyboard navigation displays a crisp focus ring; native host validation remains intact. Click **Restore native AE** to switch back immediately, then **Save** to keep the native appearance. To turn BetterUI back on, select **Enable custom appearance** on the same page and save.
+**Click Save to keep your changes.** You can change the look without restarting AE.
 
-## Download, Install & Rollback
+## Troubleshooting
 
-The plugin ID is `better-ui`. The host supplies all runtime dependencies (`dependsOn: []`). The plugin archive is named `better-ui-1.0.1.zip`, with `plugin.json`, `BetterUI.dll`, `BetterUI.deps.json`, and `BetterUI.pdb` at the ZIP root. [GitHub Releases](https://github.com/Szy-Cathay/TheAssetEditor-Plugin-BetterUI/releases) · [AssetEditor plugin directory](https://theasseteditorgroup.github.io/TheAssetEditor-Plugins/)
+| What happened? | What to try |
+| --- | --- |
+| I can’t find the BetterUI settings. | Open **File → Settings → Plugins → Installed**. If BetterUI says **Disabled**, check its box, click **Save**, and restart AE. Once it says **Loaded**, look under **Plugin settings**. |
+| AE says “Safe mode.” | Close AE, let go of the Shift key, and open AE normally. |
+| AE v0.81 says the plugin was built for 0.80.0. | BetterUI 1.0.1 was built with v0.80 and tested on v0.81 too. If **Installed** shows **Loaded**, you can keep going. |
+| Installation failed or the status says “Failed.” | If installing from the list failed, try the ZIP method above. If you have BetterUI 1.0.0, update to 1.0.1. If it still fails, select BetterUI under **Installed** and read the message on the right. |
+| Nothing changed, or my changes disappeared. | Check **Enable custom appearance**, choose a different theme, then click **Save** in the bottom right. |
 
-1. Close AssetEditor. For v0.81, upgrade from BetterUI 1.0.0 to 1.0.1. [Build instructions (中文)](TECHNICAL.md#依赖与本地重建)
-2. When updating BetterUI, back up the existing `better-ui` folder and move it out of the plugin directory. Extract the archive into `%USERPROFILE%\AssetEditor\Plugins\better-ui\` so `plugin.json` and `BetterUI.dll` sit side by side.
-3. Start AssetEditor and verify `BetterUI` `1.0.1` in **Settings → Plugins → Installed**. Open **Settings → Plugin settings → BetterUI**.
+<details>
+<summary><strong>Last resort — install by hand or go back to an older version</strong></summary>
 
-You can also install a listed release or select **Install from file** in **Settings → Plugins → Browse**. Restart to apply the queued change. To roll back, close AssetEditor, move `better-ui` out of the plugin directory, and restore a compatible backup if needed. You can also disable BetterUI in **Installed**, save the settings, and restart.
+Skip this if either method above worked. This is the only method that needs you to unpack the ZIP.
+
+1. [Download the ZIP](https://github.com/Szy-Cathay/TheAssetEditor-Plugin-BetterUI/releases/download/v1.0.1/better-ui-1.0.1.zip) and close AE.
+2. Press **Win + E** to open File Explorer. Paste `%USERPROFILE%\AssetEditor` into the address bar at the top and press Enter.
+3. Open `Plugins`. Create it if it’s missing. If there’s already a `better-ui` folder inside, move it somewhere outside `Plugins`, such as your desktop, as a backup.
+4. Create a new `better-ui` folder inside `Plugins`. Double-click the ZIP and copy **all four files** into the new folder.
+5. Open `%USERPROFILE%\AssetEditor\Plugins\better-ui`. You should see `plugin.json` and `BetterUI.dll` right there, with no extra folder to open.
+6. Start AE and check **File → Settings → Plugins → Installed**.
+
+To go back to an older version, close AE, move the current `better-ui` folder out of `Plugins`, and put back a backup that works with your AE version. To turn the plugin off temporarily, uncheck BetterUI under **Installed**, click **Save**, and restart AE.
+
+</details>
+
+<details>
+<summary>Which parts of AE change?</summary>
+
+BetterUI styles the main window, Pack File Explorer, Kitbasher, animation and skeleton editors, BMD, CSC, VFX, Texture Preview, text, audio and music tools, plus settings, import, export and save windows. TWUI is available only in builds of AE that include it. Windows file pickers keep their usual look.
+
+</details>
 
 ## Development
 
-Clone with submodules and run `run.cmd` to build the host and `BetterUI.sln` and launch AssetEditor with `DevPlugins\better-ui\`. [Source repository](https://github.com/Szy-Cathay/TheAssetEditor-Plugin-BetterUI) · [Technical guide (中文)](TECHNICAL.md)
+Clone with submodules and run `run.cmd`. It builds AE and `BetterUI.sln`, then starts AE with the plugin from `DevPlugins\better-ui\`.
 
-BetterUI is available under the MIT License. [LICENSE](LICENSE)
+[Technical guide (中文)](TECHNICAL.md) · [AssetEditor plugin directory](https://theasseteditorgroup.github.io/TheAssetEditor-Plugins/) · [MIT license](LICENSE)

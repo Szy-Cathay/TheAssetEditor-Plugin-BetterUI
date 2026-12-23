@@ -1,37 +1,102 @@
-# BetterUI `1.0.1`
+# BetterUI 1.0.1
 
-**中文** | [English](README.md)
+**简体中文** · [English](README.md)
 
-打开 **设置 → 插件设置 → BetterUI**，可以选择深色、浅色或跟随 AE，调整五种强调色、三档界面密度和 90%–125% 的字号。更改会立即显示在编辑器中，切换设置标签时仍然保留。点击右下角的 **保存** 保留更改，直接关闭设置窗口会还原原来的外观。
+BetterUI 给 AssetEditor 换个样子。你可以把背景换成白色、把字调大，或者让按钮之间多留一点空。
 
-> [!IMPORTANT]
-> BetterUI `1.0.1` 基于 AssetEditor `v0.80` 构建，已在 `v0.80` 和 `v0.81` 上测试。`v0.81` 可能提示构建版本不同。BetterUI 仍会检查主题资源，但不会仅因宿主版本不同或未知而停用。 [构建基线](https://github.com/donkeyProgramming/TheAssetEditor/tree/c4e82b8c1e552ff5e7cadd789fe5c1e48e2cbfbd) · [官方 v0.80 发布](https://github.com/donkeyProgramming/TheAssetEditor/releases/tag/v0.80)
+**第一次用？** 先打开 AssetEditor（下面简称 AE）。直接在里面装就行，不用先下载文件。
 
-## 覆盖范围
+**已经装好了？** 打开 **文件 → 设置 → 插件设置 → BetterUI**，就能改外观。
 
-| 区域 | 使用体验 |
+已在 AE **v0.80** 和 **v0.81** 上测试。配图使用 v0.80。还没有 AE？可到 [AssetEditor 发布页](https://github.com/donkeyProgramming/TheAssetEditor/releases) 获取。
+
+<a id="下载安装与回退"></a>
+
+## 安装和使用
+
+### 第一步，装上 BetterUI
+
+1. 点 AE 左上角的 **文件 → 设置**。
+2. 点 **插件**，再点 **浏览**。
+3. 在 **搜索** 框里输入 `BetterUI`。
+4. 点左边的 **BetterUI**，确认作者是 **Szy-Cathay**，版本是 **1.0.1**。
+5. 点右边的 **安装**。如果已经装过旧版，点 **更新**。
+6. 等窗口下方出现「重启 AssetEditor 以完成」，点右下角的 **保存**。
+7. 保存手头的工作，关掉整个 AE，再重新打开。只关设置窗口还不够。
+
+![在「插件」的「浏览」页搜索 BetterUI，右侧有「安装」按钮，右下角是「保存」。](docs/browse-cn.png)
+
+**怎么知道装好了？** 打开 **文件 → 设置 → 插件 → 已安装**。找到 **BetterUI**，看到版本 **1.0.1**、状态 **已加载**，就可以换颜色了。
+
+<details>
+<summary><strong>搜不到？点这里，用下载的 ZIP 安装</strong></summary>
+
+1. 点 [下载 better-ui-1.0.1.zip](https://github.com/Szy-Cathay/TheAssetEditor-Plugin-BetterUI/releases/download/v1.0.1/better-ui-1.0.1.zip)。保留原文件，**不要解压**。
+2. 在 AE 里打开 **文件 → 设置 → 插件 → 浏览**。
+3. 点搜索框右边的 **从文件安装...**。
+4. 打开保存 ZIP 的文件夹（通常是「下载」），选中 `better-ui-1.0.1.zip`，点 **打开**。
+5. 等出现重启提示，点 **保存**。关掉整个 AE，再重新打开。
+
+如果从 [GitHub 发布页](https://github.com/Szy-Cathay/TheAssetEditor-Plugin-BetterUI/releases/tag/v1.0.1) 下载，在 **Assets** 里只选 `better-ui-1.0.1.zip`。跳过 `plugin.json` 和 `Source code`。
+
+</details>
+
+### 第二步，试着把背景换成白色
+
+1. 在设置窗口上方点 **插件设置**，再点左边的 **BetterUI**。如果窗口关了，点 **文件 → 设置** 重新打开。
+2. 看看 **启用自定义外观** 前面有没有打勾。空着就点一下。
+3. 点 **主题预设** 右边的小箭头，选 **清爽纸白**。背景会马上变亮。
+4. 喜欢就点右下角的 **保存**。只想试试，就点设置窗口右上角的 **×**，回到刚才的样子。
+
+![BetterUI 设置页。图中选的是中性炭黑，点这个下拉框可以换成清爽纸白。](docs/settings-cn.png)
+
+### 还想改哪里？
+
+| 我想…… | 在 BetterUI 里这样做 |
 | --- | --- |
-| 主窗口 | 32 DIP 标题栏、24 DIP 状态栏、圆角 Pack 文件浏览区和连续的活动标签强调框。保留拖动、关闭、中键及右键操作。 |
-| Kitbasher | 扁平单色工具带、独立场景大纲、网格／材质／动画标签和单行折叠播放栏。贴图路径仍可编辑，悬停可读完整路径。 |
-| Batch 1 动画编辑器 | Super View、关键帧、骑乘动画、动画迁移和骨骼编辑器使用共用卡片与动画栏。保留 META 属性、骨骼选择、时间线与原生播放动作。 |
-| Batch 2 可视化编辑器 | BMD、CSC、VFX、贴图预览及 TWUI 的画布和侧栏分区。BMD／CSC 使用左侧工具轨，CSC 保留舷窗和时间轴，贴图预览保留通道与透明背景。TWUI 入口取决于宿主的调试注册。 |
-| Batch 3A 文档编辑器 | 文本与引用它的动画包、元数据、音频编辑器与浏览器、战役动画集、音乐项目与脚本、动画批量导出器。统一工具栏、列表、表格、代码区、音频传输区和导出操作区。 |
-| Batch 3B 独立窗口 | 设置的「常规」「插件 → 已安装／浏览」和「插件设置 → BetterUI」、帮助菜单的 About AssetEditor、Kitbasher 保存、导入导出、网格适配、重绑与骨骼映射、Pack 浏览与保存、新建 Pack、文本输入、列表选择、摄影棚、Pin Tool、渲染设置和新建元数据条目。 |
+| 把背景调暗 | 在 **主题预设** 里选 **中性炭黑**。选 **跟随 AE** 就会跟着 AE 当前的深浅配色走。 |
+| 换掉选中按钮的蓝色 | 在 **强调色** 里点喜欢的颜色，比如 **琥珀金**。有五种颜色可选。 |
+| 让按钮离远一点 | 把 **界面密度** 调成 **宽松**。想一屏放下更多内容就选 **紧凑**，平时可以用 **标准**。 |
+| 把字放大 | 把 **字号缩放** 的滑块往右拖，先试试 **110%**。往左拖会缩小，范围是 90% 到 125%。 |
+| 换回 AE 原来的样子 | 点 **一键恢复 AE 原生界面**。以后想再用，重新勾选 **启用自定义外观**。 |
 
-卡片以 7 DIP 透明分隔槽相隔，悬停和拖动时沿边缘显示月牙渐细与渐隐高亮。鼠标使用底色与图标反馈，键盘导航显示焦点环，输入校验沿用宿主规则。点击 **一键恢复 AE 原生界面** 可立即停用外观，再点 **保存** 即可保留该状态。要重新启用，在同一页勾选 **启用自定义外观** 并保存。
+**改完记得点「保存」。** 调外观时不用重启 AE。
 
-## 下载、安装与回退
+## 遇到问题怎么办？
 
-插件 ID 为 `better-ui`，运行时依赖随宿主提供，清单的 `dependsOn` 为空。插件包命名为 `better-ui-1.0.1.zip`，根目录含有 `plugin.json`、`BetterUI.dll`、`BetterUI.deps.json` 和 `BetterUI.pdb`。 [GitHub 发布页](https://github.com/Szy-Cathay/TheAssetEditor-Plugin-BetterUI/releases) · [AssetEditor 插件列表](https://theasseteditorgroup.github.io/TheAssetEditor-Plugins/)
+| 看到的情况 | 可以这样做 |
+| --- | --- |
+| 找不到 BetterUI 设置 | 先看 **文件 → 设置 → 插件 → 已安装**。如果显示 **已禁用**，勾选 BetterUI 前的框，点 **保存**，重启 AE。显示 **已加载** 后，去 **插件设置** 找它。 |
+| 提示「安全模式」 | 关掉 AE，松开 Shift 键，再正常打开 AE。 |
+| v0.81 提示插件是为 0.80.0 做的 | 1.0.1 用 v0.80 构建，也在 v0.81 测过。看 **已安装** 里的状态，显示 **已加载** 就能继续。 |
+| 安装失败或显示「加载失败」 | 在线安装失败时，试试上面的 ZIP 安装方法。如果装的是 1.0.0，先更新到 1.0.1。仍然失败时，点 **已安装** 里的 BetterUI，查看右侧的提示。 |
+| 改完没变化，或下次打开又变回去了 | 勾选 **启用自定义外观**，试着换一个主题，然后点右下角的 **保存**。 |
 
-1. 关闭正在运行的 AssetEditor。使用 v0.81 时，请将 BetterUI 从 1.0.0 更新到 1.0.1。 [构建步骤](TECHNICAL.md#依赖与本地重建)
-2. 更新 BetterUI 时先备份并移出已有的 `better-ui` 目录。将 ZIP 解压到 `%USERPROFILE%\AssetEditor\Plugins\better-ui\`，确认 `plugin.json` 与 `BetterUI.dll` 同级。
-3. 启动 AssetEditor，在 **设置 → 插件 → 已安装** 确认 `BetterUI` `1.0.1` 已加载，再打开 **设置 → 插件设置 → BetterUI**。
+<details>
+<summary><strong>手动解压安装或换回旧版（备用方法）</strong></summary>
 
-也可以在 **设置 → 插件 → 浏览** 安装目录中的版本，或用 **从文件安装** 选择 ZIP，下次启动时应用。回退时先关闭 AssetEditor，移出 `better-ui` 目录，再按需恢复与宿主兼容的备份。也可以在 **已安装** 取消勾选 BetterUI，保存设置后重启。
+用上面任意一种方法装好了，就跳过这里。只有手动安装才需要解压。
+
+1. [下载 ZIP](https://github.com/Szy-Cathay/TheAssetEditor-Plugin-BetterUI/releases/download/v1.0.1/better-ui-1.0.1.zip)，关闭 AE。
+2. 同时按下 **Windows 徽标键和 E 键** 打开文件资源管理器。把 `%USERPROFILE%\AssetEditor` 粘贴到上方地址栏，按回车。
+3. 打开 `Plugins` 文件夹。没有就新建一个。里面如果已经有 `better-ui`，先把它移到桌面等其他位置备份。
+4. 在 `Plugins` 里新建 `better-ui` 文件夹。双击 ZIP，把里面的 **4 个文件** 全部复制进去。
+5. 打开 `%USERPROFILE%\AssetEditor\Plugins\better-ui`，应该直接看到 `plugin.json` 和 `BetterUI.dll`，中间没有多余的文件夹。
+6. 打开 AE，到 **文件 → 设置 → 插件 → 已安装** 查看状态。
+
+想换回旧版，先关掉 AE，把现在的 `better-ui` 文件夹移出 `Plugins`，再把适合当前 AE 版本的备份放回去。只想暂时停用插件，可以在 **已安装** 里取消勾选 BetterUI，点 **保存** 后重启 AE。
+
+</details>
+
+<details>
+<summary>哪些地方会变样？</summary>
+
+主窗口、Pack 文件浏览器、Kitbasher、动画和骨骼编辑器、BMD、CSC、VFX、贴图预览、文本、音频和音乐工具，以及设置、导入、导出和保存窗口都会换上新外观。TWUI 需要 AE 开放相应入口。Windows 自带的文件选择窗口会保持原样。
+
+</details>
 
 ## 开发
 
-克隆时拉取子模块，再运行 `run.cmd`。脚本会构建宿主和 `BetterUI.sln`，并启动从 `DevPlugins\better-ui\` 加载插件的 AssetEditor。 [源码仓库](https://github.com/Szy-Cathay/TheAssetEditor-Plugin-BetterUI) · [技术手册](TECHNICAL.md)
+克隆仓库时一并拉取子模块，再运行 `run.cmd`。脚本会构建 AE 和 `BetterUI.sln`，并启动从 `DevPlugins\better-ui\` 加载插件的 AE。
 
-BetterUI 采用 MIT 许可证。 [LICENSE](LICENSE)
+[技术手册](TECHNICAL.md) · [AssetEditor 插件列表](https://theasseteditorgroup.github.io/TheAssetEditor-Plugins/) · [MIT 许可证](LICENSE)

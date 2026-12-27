@@ -7,7 +7,6 @@
     <UserControl.Resources>
         <Style x:Key="Label" TargetType="{x:Type Label}">
             <Setter Property="Foreground" Value="{DynamicResource PanelText}" />
-            <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Padding" Value="0,0,0,5" />
         </Style>
         <Style x:Key="Hint" TargetType="{x:Type TextBlock}">
@@ -19,7 +18,6 @@
             <Setter Property="Foreground" Value="{DynamicResource PanelText}" />
             <Setter Property="Background" Value="{DynamicResource PanelControl}" />
             <Setter Property="FocusVisualStyle" Value="{DynamicResource AppearanceKeyboardFocusVisual}" />
-            <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="13,8" />
             <Setter Property="MinHeight" Value="34" />
@@ -84,10 +82,10 @@
             BorderBrush="{DynamicResource PanelFrame}" BorderThickness="1" CornerRadius="8" Padding="16,14">
         <StackPanel>
             <StackPanel IsEnabled="{Binding CanEdit}">
-                <DockPanel LastChildFill="True" Margin="0,0,0,13">
+                <DockPanel LastChildFill="True" Margin="0,0,0,12">
                     <Border DockPanel.Dock="Right" CornerRadius="5" Padding="9,4" VerticalAlignment="Center" Background="{DynamicResource PanelSelected}">
                         <TextBlock Text="{Binding Status}" ToolTip="{Binding Detail}" Foreground="{DynamicResource PanelText}"
-                                   FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="220" />
+                                   TextWrapping="Wrap" MaxWidth="220" />
                     </Border>
                     <CheckBox x:Name="EnabledToggle" Content="{loc:Loc Appearance.Enabled}" Foreground="{DynamicResource PanelText}"
                               IsChecked="{Binding Enabled}" VerticalAlignment="Center" Margin="0,0,10,0" />
@@ -126,7 +124,7 @@
                 </ListBox>
 
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Right" Text="{Binding ScaleLabel}" Foreground="{DynamicResource PanelFocus}" FontWeight="SemiBold" />
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding ScaleLabel}" Foreground="{DynamicResource PanelFocus}" />
                     <Label Content="{loc:Loc Appearance.Scale}" Style="{StaticResource Label}" Target="{Binding ElementName=ScaleSlider}" />
                 </DockPanel>
                 <Slider x:Name="ScaleSlider" Value="{Binding FontScale, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"

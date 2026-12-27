@@ -130,6 +130,17 @@ internal sealed class AppearancePalette(bool dark, AppearanceAccent accent)
         AddBrush(tokens, "Selected", Selected);
         AddBrush(tokens, "Warning", Warning);
         AddBrush(tokens, "DirtyDot", Rgb(IsDark ? 0xEFB76Cu : 0xAB6918u));
+        AddBrush(tokens, "WorkspaceTabFill", Mix(Panel, Text, IsDark ? 0.055 : 0.08));
+        AddBrush(tokens, "AudioWaveformTint", IsDark ? Colors.Transparent : Text);
+        AddBrush(tokens, "PackFolder", Rgb(IsDark ? 0xEAC37Au : 0xE2AD49u));
+        AddBrush(tokens, "PackFolderEdge", Rgb(IsDark ? 0xF0CB86u : 0xA3701Bu));
+        AddBrush(tokens, "PackProject", Rgb(IsDark ? 0x75D6A7u : 0x117249u));
+        AddBrush(tokens, "PackModel", Rgb(IsDark ? 0x8AC2FFu : 0x245EABu));
+        AddBrush(tokens, "PackTexture", Rgb(IsDark ? 0x72D6AAu : 0x126D47u));
+        AddBrush(tokens, "PackAnimation", Rgb(IsDark ? 0xC3A4FFu : 0x7344B4u));
+        AddBrush(tokens, "PackMaterial", Rgb(IsDark ? 0xEDCF89u : 0x885A10u));
+        AddBrush(tokens, "PackAudio", Rgb(IsDark ? 0xF59CB8u : 0xAC345Fu));
+        AddBrush(tokens, "PackScene", Rgb(IsDark ? 0x71D2E5u : 0x146E81u));
         AddBrush(tokens, "Danger", Danger);
         var workspaceAccent = accent == AppearanceAccent.Blue ? Rgb(0x2465D2u) : AccentColor(accent, false);
         AddBrush(tokens, "WorkspaceAccent", workspaceAccent);
@@ -141,6 +152,9 @@ internal sealed class AppearancePalette(bool dark, AppearanceAccent accent)
         tokens.Add("Appearance.Code.Background", code.Background);
         tokens.Add("Appearance.Code.Text", code.Text);
         tokens.Add("Appearance.Code.LineNumbers", code.LineNumbers);
+        AddBrush(tokens, "Code.CurrentLine", Mix(code.Background.Color, Text, IsDark ? 0.055 : 0.05));
+        AddBrush(tokens, "Code.Guide", Mix(code.Background.Color, Text, IsDark ? 0.15 : 0.16));
+        AddBrush(tokens, "Code.Match", IsDark ? Color.FromArgb(92, 189, 129, 31) : Color.FromArgb(96, 255, 202, 80));
         var selectionBorder = new Pen(new SolidColorBrush(StrongBorder), 1);
         selectionBorder.Freeze();
         tokens.Add("Appearance.Code.SelectionBorder", selectionBorder);
@@ -163,14 +177,17 @@ internal sealed class AppearancePalette(bool dark, AppearanceAccent accent)
         {
             ["Appearance.Font"] = font,
             ["Appearance.TextSize"] = textSize,
+            ["Appearance.StatusVersionSize"] = textSize + 1,
             ["Appearance.PaneHeadingSize"] = textSize + 2,
             ["Appearance.ControlHeight"] = height,
             ["Appearance.RowHeight"] = Math.Max(17, height - 2),
-            ["Appearance.SearchHeight"] = Math.Max(24, height),
+            ["Appearance.SearchHeight"] = Math.Max(height + 6, textSize + 12),
+            ["Appearance.PackRowHeight"] = Math.Max(height, textSize + 6),
             ["Appearance.ButtonPadding"] = button,
             ["Appearance.InputPadding"] = input,
             ["Appearance.NumericPadding"] = new Thickness(3, 1, 3, 1),
             ["Appearance.MenuPadding"] = new Thickness(7, row.Top, 7, row.Bottom),
+            ["Appearance.MainMenuPadding"] = new Thickness(11, tabVertical, 11, tabVertical),
             ["Appearance.RowPadding"] = row,
             ["Appearance.TabPadding"] = new Thickness(10, tabVertical, 8, tabVertical),
             ["Appearance.ToolPadding"] = new Thickness(3, row.Top, 3, row.Bottom),

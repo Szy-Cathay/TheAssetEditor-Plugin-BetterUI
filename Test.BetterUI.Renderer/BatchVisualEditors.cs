@@ -61,12 +61,36 @@ internal sealed partial class RenderRun
                     throw new InvalidOperationException("Appearance replaced the native panel instance.");
                 if (name == "VfxEditor")
                 {
-                    if (CaptureSurface.Elements(root).OfType<Border>().Count(item => item.IsVisible &&
-                        item.Name is "AppearanceVfxPreview" or "AppearanceVfxInspector" or "AppearanceVisualTreeCard") != 3)
-                        throw new InvalidOperationException("The empty VFX editor lost its three bounded cards.");
+                    var start = Named<Border>(root, "AppearanceVfxStart");
+                    if (!start.IsVisible || CaptureSurface.Elements(start).OfType<Button>().Count(b => b.Command != null) != 2 ||
+                        !Named<Border>(root, "AppearanceSceneTools").IsVisible ||
+                        !Named<Border>(root, "AppearanceVfxPreview").IsVisible ||
+                        CaptureSurface.Elements(root).Any(item => item.IsVisible && item.Name is "AppearanceVisualTreeCard" or "AppearanceVfxInspector"))
+                        throw new InvalidOperationException("The empty VFX view must show the viewport and tools without empty side panels.");
+                }
+                if (name == "BmdEditor")
+                {
+                    var start = Named<Border>(root, "AppearanceBmdStart");
+                    if (!start.IsVisible || CaptureSurface.Elements(start).OfType<Button>().Count(b => b.Command != null) != 2 ||
+                        CaptureSurface.Elements(root).Any(x => x.IsVisible && x.Name is "AppearanceVisualTreeCard" or "AppearanceVisualDetailsCard"))
+                        throw new InvalidOperationException("The empty BMD should use native New/Open without the empty sidebar.");
+                }
+                if (name == "CscEditor")
+                {
+                    var start = Named<Border>(root, "AppearanceCscStart");
+                    if (!start.IsVisible || CaptureSurface.Elements(start).OfType<Button>().Count(b => b.Command != null) != 2 ||
+                        CaptureSurface.Elements(root).Any(x => x.IsVisible && x.Name is "AppearanceVisualTreeCard"
+                            or "AppearanceVisualDetailsCard" or "AppearanceCscTimeline" or "AppearanceSceneTools"))
+                        throw new InvalidOperationException("The empty CSC must offer New and Open without edit panels.");
                 }
                 if (name != "TexturePreview")
                     _fixtures.Load(info, editor);
+                if (name == "VfxEditor")
+                {
+                    CaptureSurface.Pump();
+                    if (CaptureSurface.Elements(root).Any(x => x.IsVisible && x.Name is "AppearanceVfxStart" or "AppearanceVfxInspector"))
+                        throw new InvalidOperationException("The hint and empty inspector must disappear after loading.");
+                }
                 PopulateVisualEditor(editor, root, name);
                 CaptureSurface.Pump();
                 var overlay = name == "CscEditor" ? Porthole(root) : null;
@@ -128,6 +152,7 @@ internal sealed partial class RenderRun
         {
             "TexturePreview" => frame.Children.OfType<DockPanel>().Single(),
             "VfxEditor" => (DockPanel)frame.Children.OfType<Border>().Single().Child,
+            "BmdEditor" or "CscEditor" => (Grid)frame.Children.OfType<Border>().Single().Child,
             _ => frame.Children.OfType<Grid>().Single(),
         };
     }
@@ -293,7 +318,7 @@ internal sealed partial class RenderRun
             CaptureSurface.Pump();
         }
         var workspace = Named<Border>(root, "AppearanceVisualWorkspace");
-        var accent = Named<Border>(_main, "AppearanceWorkspaceAccentFrame");
+        var surface = Named<Border>(_main, "AppearanceWorkspaceSurfaceBounds");
         var nodes = CaptureSurface.Elements(root).ToArray();
         var splitters = nodes.OfType<GridSplitter>().Where(split => split.Name == "AppearanceVisualGutter").ToArray();
         var requiredGutters = name == "TexturePreview" ? 1 : name == "CscEditor" ? 3 : 2;
@@ -302,35 +327,31 @@ internal sealed partial class RenderRun
             split.Template.FindName("DividerLine", split) != null))
             problems.Add("The editor must keep 7 DIP invisible horizontal and vertical gutters.");
         if (workspace.CornerRadius != new CornerRadius(8) || workspace.BorderThickness != new Thickness(0) ||
-            accent.BorderThickness != new Thickness(1) || !Equals(accent.BorderBrush, root.FindResource("Appearance.Focus")))
-            problems.Add("The workspace is missing its 8 DIP corners or 1 DIP accent frame.");
-        var accentBounds = BoundsInMain(accent);
+            surface.BorderThickness != default || surface.BorderBrush != null)
+            problems.Add("The workspace must retain its 8 DIP corners without a highlighted frame.");
+        var surfaceBounds = BoundsInMain(surface);
         var tab = SelectedVisualTab();
-        var tabBounds = BoundsInMain(tab);
-        var pixel = 1 / VisualTreeHelper.GetDpi(accent).DpiScaleY;
-        // The selected tab's native negative bottom margin overlaps the 1 DIP frame.
-        if (tabBounds.Bottom < accentBounds.Top - pixel || tabBounds.Bottom > accentBounds.Top + 1 + pixel ||
-            (tabBounds.Left < accentBounds.Right && tabBounds.Right > accentBounds.Left
-                ? accent.Clip is not GeometryGroup cutout || cutout.Children[1].Bounds.IsEmpty
-                : !CaptureSurface.Elements(_main).Any(item => item.Name == "AppearanceWorkspaceTabConnector" && item.IsVisible)))
-            problems.Add($"The active tab does not open into the workspace accent frame (tab {tabBounds}, frame {accentBounds}, clip {accent.Clip}).");
-        if (name != "VfxEditor")
+        var outer = Named<Border>(_main, "AppearanceWorkspaceCard");
+        if (!BoundsInMain(outer).Contains(BoundsInMain(tab)) || BoundsInMain(tab).Bottom >= surfaceBounds.Top ||
+            tab.BorderThickness != default || !Equals(outer.BorderBrush, root.FindResource("Appearance.Border")))
+            problems.Add("The selected tab must sit inside the workspace card above the editor.");
+        if (name is "TexturePreview" or "TwuiEditor")
         {
             var right = splitters.Where(item => item.ResizeDirection == GridResizeDirection.Columns).Last();
-            if (Math.Abs(accentBounds.Right - BoundsInMain(right).Left) > 1)
-                problems.Add("The accent frame did not stop at the right gutter.");
+            if (Math.Abs(surfaceBounds.Right - BoundsInMain(right).Left) > 1)
+                problems.Add("The workspace surface did not stop at the right gutter.");
         }
-        if (name == "CscEditor" && splitters.Single(item => item.ResizeDirection == GridResizeDirection.Rows &&
-            BoundsInMain(item).Width > workspace.ActualWidth) is { } bottom &&
-            Math.Abs(accentBounds.Bottom - BoundsInMain(bottom).Top) > 1)
-            problems.Add("The CSC workspace accent extends past the timeline gutter.");
         if (name is "BmdEditor" or "CscEditor" or "VfxEditor")
         {
+            var scene = nodes.OfType<GameWorld.Core.WpfWindow.WpfGame>().Single();
+            var image = BoundsInMain(scene);
+            if (Math.Abs(image.Width - workspace.ActualWidth) > 3 || Math.Abs(image.Height - workspace.ActualHeight) > 3)
+                problems.Add("3D scene did not fill the visual editor.");
             var sidebar = nodes.OfType<Border>().SingleOrDefault(item => item.Name == "AppearanceVisualSidebar");
             if (name != "VfxEditor" && (sidebar == null || sidebar.CornerRadius != new CornerRadius(8) ||
                 !Equals(sidebar.BorderBrush, root.FindResource("Appearance.Border")) ||
                 CaptureSurface.Elements(sidebar).Count(item => item.Name == "AppearanceVisualSectionHeader" && item.ActualHeight == 28) != 2))
-                problems.Add("The tree and details do not share one rounded sidebar with two 28 DIP headers.");
+                problems.Add("The tree and details must retain their two 28 DIP headers.");
         }
         if (name != "TwuiEditor")
             CheckToolBand(workspace, name, problems);
@@ -342,9 +363,10 @@ internal sealed partial class RenderRun
         if (name != "TexturePreview")
         {
             var tree = nodes.OfType<TreeView>().First(item => item.IsVisible);
-            if (tree.ItemContainerStyle?.BasedOn == null || !CaptureSurface.Elements(tree).OfType<Border>().Any(border =>
-                    border.Name == "SelectionPill" && border.IsVisible && border.BorderThickness == new Thickness(0)))
-                problems.Add($"The selected native tree item has no rounded themed selection and accent pill (selected: {tree.SelectedItem?.GetType().Name}).");
+            var pill = CaptureSurface.Elements(tree).OfType<Border>().Any(border =>
+                border.Name == "SelectionPill" && border.IsVisible && border.BorderThickness == new Thickness(0));
+            if (tree.ItemContainerStyle?.BasedOn == null || tree.SelectedItem == null || pill != (name is not ("VfxEditor" or "BmdEditor" or "CscEditor")))
+                problems.Add("The selected tree row does not use this editor's expected selection style.");
             var toggle = CaptureSurface.Elements(tree).OfType<ToggleButton>().FirstOrDefault(item => item.Name == "VisualTreeToggle");
             if (toggle == null || (VisualTreeHelper.GetParent(toggle) as Grid)?.ColumnDefinitions[0].Width != new GridLength(19))
                 problems.Add("The tree does not use the shared 19 DIP expansion column.");
@@ -352,15 +374,36 @@ internal sealed partial class RenderRun
         switch (name)
         {
             case "BmdEditor":
-                if (!nodes.OfType<TextBox>().Any(input => Equals(input.Tag, "R")) || !nodes.OfType<TextBox>().Any(input => Equals(input.Tag, "Z")))
-                    problems.Add("The point light's RGB and XYZ editors did not materialize.");
+                CheckBmdInspector(root, editor, problems);
                 CheckFixedGutter(Named<ScrollViewer>(root, "AppearanceVisualDetailsScroll"), _main, problems);
                 break;
             case "CscEditor":
+                CheckCscView(root, themeName, problems);
+                var modes = new[] { "GizmoTranslateCommand", "GizmoRotateCommand", "GizmoScaleCommand", "GizmoOffCommand" };
+                var tools = nodes.OfType<Button>().Where(b => modes.Contains(CommandPath(b))).ToArray();
+                foreach (var mode in modes)
+                {
+                    // The isolated D3D host may present slower than the dispatcher's 45 ms pump.
+                    var rendered = false;
+                    void Frame(object? sender, EventArgs e) => rendered = true;
+                    CompositionTarget.Rendering += Frame;
+                    try
+                    {
+                        EditorFixtures.Execute(editor, mode);
+                        for (var step = 0; !rendered && step < 10; step++) CaptureSurface.Pump();
+                    }
+                    finally { CompositionTarget.Rendering -= Frame; }
+                    if (!rendered || tools.Count(b => Equals(b.Tag, "SceneToolSelected")) != 1 ||
+                        !tools.Any(b => CommandPath(b) == mode && Equals(b.Tag, "SceneToolSelected")))
+                        problems.Add($"The active scene tool did not follow {mode}.");
+                }
+                var camera = nodes.OfType<Button>().Single(b => CommandPath(b) == "LookThroughCameraCommand");
                 EditorFixtures.Execute(editor, "LookThroughCameraCommand");
                 CaptureSurface.Pump();
                 var viewport = BoundsInMain((FrameworkElement)((FrameworkElement)overlayParent!).Parent);
                 var portholeBounds = BoundsInMain(porthole!);
+                if (!Equals(camera.Tag, "SceneToolSelected"))
+                    problems.Add("The selected camera tool does not reflect the native camera mode.");
                 if (porthole == null || !ReferenceEquals(Porthole(root), porthole) || !ReferenceEquals(porthole.Parent, overlayParent) ||
                     !porthole.IsVisible || porthole.ActualWidth != 242 || porthole.ActualHeight != 258 ||
                     Math.Abs((portholeBounds.Left + portholeBounds.Right) / 2 - (viewport.Left + viewport.Right) / 2) > 0.5 ||
@@ -372,6 +415,8 @@ internal sealed partial class RenderRun
                 CaptureSurface.Pump();
                 if (porthole?.IsVisible != false)
                     problems.Add("The native reset command did not close the Porthole.");
+                if (Equals(camera.Tag, "SceneToolSelected"))
+                    problems.Add("The camera tool is still selected after Reset View.");
                 CheckCscHistory(editor, Named<ToolBar>(workspace, "AppearanceVisualToolBand"), problems);
                 SelectTreeRow(root, item => Property(item.DataContext, "IsCamera") is true);
                 var transport = Named<Border>(root, "AppearanceCscTimeline");
@@ -390,9 +435,10 @@ internal sealed partial class RenderRun
                 var deckNodes = CaptureSurface.Elements(deck).ToArray();
                 var curve = nodes.OfType<ListBox>().SingleOrDefault(list =>
                     BindingOperations.GetBinding(list, ItemsControl.ItemsSourceProperty)?.Path.Path == "Keys");
-                if (curve == null || curve.Items.Count < 2 || curve.ItemContainerStyle?.BasedOn == null ||
-                    !CaptureSurface.Elements(curve).OfType<Border>().Any(item => item.Name == "AppearanceVisualListSelectionPill" && item.IsVisible))
-                    problems.Add($"The populated native curve key rows are missing their themed selected state (keys: {curve?.Items.Count}, selected: {curve?.SelectedIndex}).");
+                if (curve == null || curve.Items.Count < 2 || curve.ItemContainerStyle?.BasedOn == null || curve.SelectedIndex < 0 ||
+                    CaptureSurface.Elements(curve).OfType<Border>().Any(item => item.Name == "AppearanceVisualListSelectionPill" && item.IsVisible))
+                    problems.Add("The VFX curve should keep its native selected key without the accent pill.");
+                CheckVfxInspector(root, problems);
                 if (deckNodes.OfType<Slider>().Count() != 1 || deckNodes.OfType<Button>().Count(button =>
                     button.Content is MaterialIcon && button.ActualHeight is >= 26 and <= 28) != 4 ||
                     deckNodes.OfType<ToggleButton>().Count(item => item.Content is MaterialIcon) != 1)
@@ -411,12 +457,15 @@ internal sealed partial class RenderRun
                 {
                     channels[4].SetCurrentValue(ToggleButton.IsCheckedProperty, true);
                     CaptureSurface.Pump();
+                    var face = Named<Border>(channels[4], "AppearanceChannelFace");
                     if (originalImage?.Source == null || ReferenceEquals(before, originalImage.Source) ||
-                        !CaptureSurface.Elements(channels[4]).Any(node => node.Name == "ChannelPill" && node.IsVisible))
+                        !Equals(face.Background, root.FindResource("Appearance.Selected")) ||
+                        CaptureSurface.Elements(channels[4]).Any(node => node.Name == "ChannelPill"))
                         problems.Add("The alpha channel selection did not update the original preview.");
                     oldChannel?.SetCurrentValue(ToggleButton.IsCheckedProperty, true);
                 }
                 CheckFixedGutter(scroll, _main, problems);
+                CheckTextureWindows(problems);
                 break;
             case "TwuiEditor":
                 var hierarchy = Named<Border>(root, "AppearanceTwuiHierarchy");
@@ -433,8 +482,118 @@ internal sealed partial class RenderRun
         _runtimeChecks.Add(new NativeLayoutResult(themeName, name, problems.ToArray()));
     }
 
+    private static void CheckVfxInspector(UserControl root, List<string> problems)
+    {
+        var card = Named<Border>(root, "AppearanceVfxInspector");
+        var grid = (Grid)card.Parent;
+        var right = grid.ColumnDefinitions[4];
+        var before = right.Width;
+        var scroll = Named<ScrollViewer>(card, "AppearanceVfxInspectorScroll");
+        var tree = Named<Border>(root, "AppearanceVisualTreeCard");
+        if (!CaptureSurface.Elements(tree).OfType<MaterialIcon>().Any(icon => icon.IsVisible && icon.Kind == MaterialIconKind.Fire) ||
+            !Named<TextBlock>(card, "AppearanceVfxHeading").Text.Contains("preview", StringComparison.Ordinal))
+            problems.Add("The VFX tree icon and property heading must describe the selected emitter.");
+        var graph = Named<Viewbox>(card, "AppearanceVfxGraph");
+        var full = graph.ActualWidth;
+        try
+        {
+            right.Width = new GridLength(300);
+            CaptureSurface.Pump();
+            var fields = CaptureSurface.Elements(card).Where(f => f.IsVisible).ToArray();
+            if (fields.OfType<TextBlock>().Any(t => t.FontWeight >= FontWeights.SemiBold))
+                problems.Add("The VFX inspector must use regular weight text.");
+            var remove = fields.OfType<Button>().Single(b => CommandPath(b) == "RemoveEmitterCommand");
+            if (remove.TranslatePoint(new Point(remove.ActualWidth, 0), card).X > card.ActualWidth - 8)
+                problems.Add("The remove-emitter action clipped in the narrow inspector.");
+            if (fields.OfType<TextBox>().Where(box => box.Tag is string).Any(box =>
+                CaptureSurface.Elements(box).OfType<ScrollViewer>().Any(host => host.ScrollableWidth > 1)))
+                problems.Add("A key tangent was clipped in the narrow inspector.");
+            if (graph.ActualWidth >= full || graph.ActualWidth < 200 || graph.ActualWidth > card.ActualWidth - 16)
+                problems.Add("The curve graph did not fit the narrow inspector.");
+            scroll.ScrollToEnd();
+            CaptureSurface.Pump();
+            if (scroll.VerticalOffset < 1 || scroll.ScrollableWidth > 0)
+                problems.Add("The VFX inspector needs only vertical scrolling.");
+        }
+        finally
+        {
+            right.Width = before;
+            scroll.ScrollToHome();
+            CaptureSurface.Pump();
+        }
+    }
+
+    private void CheckTextureWindows(List<string> issues)
+    {
+        var manager = _services.GetRequiredService<IEditorManager>();
+        var popup = manager.CreateWindow(_fixtures.TextureSample)
+            ?? throw new InvalidOperationException("AE did not create the independent texture preview.");
+        try
+        {
+            CaptureSurface.ShowOffscreen(popup, 640, 440);
+            var scroll = Named<ScrollViewer>(popup, "AppearanceTextureScroll");
+            scroll.ScrollToEnd();
+            CaptureSurface.Pump();
+            var channels = CaptureSurface.Elements(scroll).OfType<RadioButton>().Where(r => r.Name == "AppearanceTextureChannel").ToArray();
+            if (channels.Length != 5 || scroll.VerticalOffset <= 0 ||
+                channels[^1].TranslatePoint(new Point(0, channels[^1].ActualHeight), scroll).Y > scroll.ActualHeight + 1)
+                issues.Add("The detached viewer did not expose all five channels at a reduced height.");
+        }
+        finally { popup.Close(); }
+
+        var details = new DialogCases(_services, _main, _fixtures).Create(typeof(ControllerHostWindow));
+        try
+        {
+            CaptureSurface.ShowOffscreen(details, 390, 380);
+            var panel = Named<DockPanel>(details, "AppearanceTextureDetails");
+            var scroll = panel.Children.OfType<ScrollViewer>().Single();
+            var expanders = CaptureSurface.Elements(panel).OfType<Expander>().ToArray();
+            foreach (var expander in expanders)
+                expander.IsExpanded = true;
+            CaptureSurface.Pump();
+            var fields = CaptureSurface.Elements(scroll).OfType<TextBox>().ToArray();
+            if (expanders.Length != 3 || fields.Length < 20 || fields.Any(f => !f.IsReadOnly) ||
+                scroll.ScrollableHeight <= 0 || !Named<Button>(panel, "AppearanceTextureCopy").IsVisible)
+                issues.Add("DDS details must be grouped, selectable and scrollable with a fixed copy action.");
+        }
+        finally { details.Close(); }
+    }
+
     private static string? CommandPath(ButtonBase button) =>
         BindingOperations.GetBinding(button, ButtonBase.CommandProperty)?.Path.Path;
+
+    private static void CheckCscView(UserControl root, string theme, List<string> problems)
+    {
+        var nodes = CaptureSurface.Elements(root).Where(n => n.IsVisible).ToArray();
+        var tree = nodes.OfType<TreeView>().Single();
+        if (tree.Template.FindName("_tv_scrollviewer_", tree) is not ScrollViewer
+            { HorizontalScrollBarVisibility: ScrollBarVisibility.Disabled, ScrollableWidth: 0 } ||
+            !nodes.Any(n => n.Name == "AppearanceCscLabel") || nodes.Any(n => n.Name == "AppearanceCscStart"))
+            problems.Add("The loaded CSC scene did not switch to the fitted component hierarchy.");
+        var details = Named<ScrollViewer>(root, "AppearanceVisualDetailsScroll");
+        var modes = CaptureSurface.Elements(details).OfType<ComboBox>().Where(c => c.IsVisible).ToArray();
+        if (modes.Length != 2 || modes.Any(c => c.SelectedValuePath != "Content" ||
+            !BindingOperations.IsDataBound(c, Selector.SelectedValueProperty)) ||
+            !modes.SelectMany(c => c.Items.OfType<ComboBoxItem>()).Select(i => i.Content).SequenceEqual(
+                new[] { "duration", "infinite", "pulse", "free", "map_zero_y_to_terrain",
+                    "map_zero_y_to_terrain_and_align", "align_to_terrain" }))
+            problems.Add("CSC timing and terrain selection must keep the original binding keys.");
+        var labels = nodes.OfType<TextBlock>().Select(t => t.Text).ToHashSet();
+        if (!labels.IsSupersetOf(["场景根节点", "指定时长", "自由", "位置 X", "旋转 (°)"]) ||
+            nodes.OfType<Border>().Any(b => b.Name == "AppearanceVisualListSelectionPill"))
+            problems.Add("A CSC component, mode or curve label is missing, or the selection pill is visible.");
+        var curve = nodes.Single(n => n.Name == "CurveEditor");
+        var tracks = nodes.Single(n => n.GetType().Name == "TimelineControl");
+        if (curve.ActualHeight < 158 || Math.Abs(curve.ActualWidth - tracks.ActualWidth) > 1 ||
+            (curve.Effect != null) != (theme == "light") || (tracks.Effect != null) != (theme == "light"))
+            problems.Add("CSC track/curve alignment, plot height or light-theme colour adaptation failed.");
+        details.ScrollToEnd();
+        CaptureSurface.Pump();
+        SelectTreeRow(root, item => item.DataContext?.GetType().Name == "CscSceneRootViewModel");
+        if (!details.IsVisible || details.VerticalOffset > 0.5)
+            problems.Add("CSC did not open the scene header at the top of its inspector.");
+        SelectTreeRow(root, item => Property(item.DataContext, "IsCamera") is true);
+    }
 
     private static void CheckCscHistory(IEditorInterface editor, ToolBar band, List<string> problems)
     {
@@ -459,13 +618,13 @@ internal sealed partial class RenderRun
     private void CheckToolBand(Border workspace, string name, List<string> problems)
     {
         var band = Named<ToolBar>(workspace, "AppearanceVisualToolBand");
-        var line = Named<Border>(workspace, "AppearanceVisualToolDivider");
+        var line = CaptureSurface.Elements(workspace).OfType<Border>().SingleOrDefault(x => x.Name == "AppearanceVisualToolDivider");
         var slot = band.Template.FindName("OverflowSlot", band) as FrameworkElement;
         if (band.BorderThickness != new Thickness(0) || band.Padding != new Thickness(6, 2, 4, 2) ||
             band.Template.FindName("OverflowButton", band) != null || slot == null ||
-            slot.IsVisible != band.HasOverflowItems || line.Height != 1 ||
-            !Equals(line.Background, workspace.FindResource("Appearance.Divider")))
-            problems.Add("The workspace toolbar does not use the borderless Kitbasher ToolBand and divider.");
+            slot.IsVisible != band.HasOverflowItems || line != null ||
+            band.Parent is not Border { Name: "AppearanceSceneTools" })
+            problems.Add("The toolbar must retain overflow support and use the correct surface.");
         MaterialIconKind[] expected = name switch
         {
             "BmdEditor" => [MaterialIconKind.FilePlusOutline, MaterialIconKind.FolderOpenOutline, MaterialIconKind.Refresh,
@@ -514,29 +673,71 @@ internal sealed partial class RenderRun
             }
         }
         if (name == "VfxEditor" && band.Items.Cast<object>().TakeLast(4).ToArray() is not
-            [Separator, TextBlock { Text: "画质", VerticalAlignment: VerticalAlignment.Center },
+            [Separator { Visibility: Visibility.Collapsed }, TextBlock { Text: "画质", VerticalAlignment: VerticalAlignment.Center },
             ComboBox { VerticalAlignment: VerticalAlignment.Center }, CheckBox { VerticalAlignment: VerticalAlignment.Center }])
-            problems.Add("VFX quality controls are missing the separator or centered native controls.");
+            problems.Add("VFX quality controls should follow the buttons without a separator and remain centered.");
+    }
+
+    private static void CheckBmdInspector(UserControl root, IEditorInterface editor, List<string> problems)
+    {
+        var holder = Named<Border>(root, "AppearanceVisualSidebar");
+        var width = ((Grid)holder.Parent).ColumnDefinitions[2];
+        var previous = width.Width;
+        var details = Named<ScrollViewer>(root, "AppearanceVisualDetailsScroll");
+        var tools = Named<ToolBar>(root, "AppearanceVisualToolBand");
+        var add = tools.Items.OfType<Menu>().Single().Items.OfType<MenuItem>().Single();
+        if (add.HeaderTemplate == null || add.Height != 28 || add.Items.Count != 10 ||
+            CaptureSurface.Elements(root).Any(n => n.Name == "AppearanceBmdStart" && n.IsVisible))
+            problems.Add("The loaded BMD should expose its ten Add commands without the startup card.");
+        var tree = CaptureSurface.Elements(holder).OfType<TreeView>().Single();
+        var rows = CaptureSurface.Elements(tree).OfType<TreeViewItem>().Where(t => t.IsVisible).ToArray();
+        if (rows.Any(r => !Equals(r.Tag, "Rounded")) ||
+            !CaptureSurface.Elements(tree).OfType<TextBlock>().Any(t => t.Name == "AppearanceBmdLabel" &&
+                t.TextTrimming == TextTrimming.CharacterEllipsis && t.ToolTip is string { Length: > 0 }))
+            problems.Add("The BMD tree needs rounded branch and leaf rows with full names on hover.");
+        try
+        {
+            width.Width = new GridLength(280);
+            CaptureSurface.Pump();
+            var fields = CaptureSurface.Elements(details).OfType<TextBox>().Where(t => t.IsVisible).ToArray();
+            if (new[] { "R", "G", "B", "X", "Y", "Z" }.Any(axis =>
+                !fields.Any(input => Equals(input.Tag, axis) && input.ViewportWidth >= 40 &&
+                    BindingOperations.IsDataBound(input, TextBox.TextProperty))))
+                problems.Add("The light's native RGB/XYZ fields did not fit the minimum width.");
+            var selected = Property(editor, "SelectedComponent");
+            SelectTreeRow(root, row => row.DataContext?.GetType().Name == "BmdCategoryGroupViewModel");
+            var header = Named<GroupBox>(root, "AppearanceVisualDetailsSection").Header as string;
+            var delete = tools.Items.OfType<Button>().Single(b =>
+                BindingOperations.GetBinding(b, ButtonBase.CommandProperty)?.Path.Path == "DeleteSelectedCommand");
+            if (!ReferenceEquals(selected, Property(editor, "SelectedComponent")) || header?.Contains("点光源") != true ||
+                delete.ToolTip is not string tip || !tip.Contains(header))
+                problems.Add("A category selection obscured the active BMD edit/delete target.");
+            SelectTreeRow(root, row => row.DataContext?.GetType().Name == "PlayableAreaViewModel");
+            if (!CaptureSurface.Elements(details).OfType<TextBlock>().Any(t => t.Text == "包围盒" && t.TextWrapping == TextWrapping.Wrap))
+                problems.Add("Read-only BMD detail fields were not formatted for the current language.");
+        }
+        finally
+        {
+            width.Width = previous;
+            SelectTreeRow(root, row => row.DataContext?.GetType().Name == "PointLightInfoViewModel");
+        }
     }
 
     private void CheckSceneRail(Border workspace, bool cinematic, List<string> problems)
     {
         var rail = Named<ToolBarTray>(workspace, "AppearanceVisualToolRail");
-        var divider = Named<Border>(workspace, "AppearanceVisualToolRailDivider");
         var band = rail.ToolBars.Single();
-        var stage = (Grid)rail.Parent;
-        var viewport = stage.Children.OfType<FrameworkElement>().Single(item => Grid.GetColumn(item) == 1);
-        if (rail.ActualWidth != 39 || !rail.IsLocked || band.Orientation != Orientation.Vertical || divider.ActualWidth != 1 ||
-            Math.Abs(BoundsInMain(divider).Right - BoundsInMain(viewport).Left) > 0.1 ||
-            !Equals(divider.Background, workspace.FindResource("Appearance.Divider")))
-            problems.Add("The 39 DIP vertical rail and divider are not flush with the viewport.");
+        var card = Named<Border>(workspace, "AppearanceSceneRail");
+        if (rail.ActualWidth != 39 || !rail.IsLocked || band.Orientation != Orientation.Vertical ||
+            card.CornerRadius != new CornerRadius(8) || card.ActualHeight > rail.ActualHeight + 32)
+            problems.Add("The vertical toolbar needs a content-sized floating surface.");
         MaterialIconKind[] expected = [MaterialIconKind.CursorDefaultOutline, MaterialIconKind.ArrowAll,
             MaterialIconKind.RotateOrbit, MaterialIconKind.ArrowExpand];
         if (cinematic)
         {
             expected = [.. expected, MaterialIconKind.Crosshairs, MaterialIconKind.CameraOutline, MaterialIconKind.Restore];
-            if (band.Items[4] is not Separator separator || separator.Template.LoadContent() is not Border { Width: 18, Height: 1 })
-                problems.Add("The CSC camera actions need a horizontal divider after the four gizmos.");
+            if (band.Items[4] is not Button { Content: MaterialIcon { Kind: MaterialIconKind.Crosshairs } })
+                problems.Add("The CSC camera actions should directly follow the four gizmos.");
         }
         CheckToolButtons(band, 30, expected, problems);
     }
@@ -634,7 +835,7 @@ internal sealed partial class RenderRun
         void CheckHighlight(string token)
         {
             var fills = edges.SelectMany(edge => SplitterFills(edge).Select(drawing => (Edge: edge, Drawing: drawing))).ToArray();
-            if (fills.Length != 2 || fills.Any(fill =>
+            if (fills.Length != 1 || fills.Any(fill =>
                 !UsesSplitterColor(fill.Drawing, root.FindResource(token)) ||
                 PathGeometry.CreateFromGeometry(fill.Drawing.Geometry).Figures.Single() is not { IsClosed: true, IsFilled: true } figure ||
                 figure.Segments.OfType<ArcSegment>().Count() != 4))

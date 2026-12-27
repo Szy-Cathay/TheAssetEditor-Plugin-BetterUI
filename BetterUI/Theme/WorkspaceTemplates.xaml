@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:theme="clr-namespace:Editors.Appearance.Theme">
     <ControlTemplate x:Key="CaptionButton" TargetType="{x:Type Button}">
         <Border x:Name="CaptionFace" Background="Transparent" SnapsToDevicePixels="True">
             <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" />
@@ -30,20 +31,21 @@
     </ControlTemplate>
 
     <ControlTemplate x:Key="WorkspaceClose" TargetType="{x:Type Button}">
-        <Border x:Name="Face" CornerRadius="4" Background="Transparent" Padding="2" SnapsToDevicePixels="True">
-            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" />
+        <Border x:Name="Face" CornerRadius="4" Background="Transparent" Width="18" Height="18" SnapsToDevicePixels="True">
+            <Path HorizontalAlignment="Center" VerticalAlignment="Center" Data="M 0,0 L 7,7 M 7,0 L 0,7"
+                  Stroke="{TemplateBinding Foreground}" StrokeThickness="1" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
         </Border>
         <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Face" Property="Background" Value="{DynamicResource Appearance.Hover}" />
+                <Setter TargetName="Face" Property="Background" Value="{DynamicResource Appearance.Pressed}" />
+                <Setter Property="Foreground" Value="{DynamicResource Appearance.Text}" />
             </Trigger>
         </ControlTemplate.Triggers>
     </ControlTemplate>
 
     <ControlTemplate x:Key="WorkspaceTab" TargetType="{x:Type TabItem}">
-        <Grid SnapsToDevicePixels="True">
-            <Border x:Name="WorkspaceTabFace" CornerRadius="5,5,0,0" Background="Transparent"
-                    BorderBrush="Transparent" BorderThickness="1,1,1,0"
+        <Grid SnapsToDevicePixels="True" Margin="1,0">
+            <theme:WorkspaceTabBorder x:Name="WorkspaceTabFace" CornerRadius="8" Background="Transparent" MinHeight="28"
                     Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
                 <DockPanel>
                     <Ellipse x:Name="WorkspaceDirty" Width="5" Height="5" Margin="0,0,5,0" DockPanel.Dock="Left"
@@ -62,20 +64,17 @@
                         </ContentPresenter.Resources>
                     </ContentPresenter>
                 </DockPanel>
-            </Border>
+            </theme:WorkspaceTabBorder>
         </Grid>
         <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="WorkspaceTabFace" Property="Background" Value="{DynamicResource Appearance.Hover}" />
+                <Setter TargetName="WorkspaceTabFace" Property="Background" Value="{DynamicResource Appearance.WorkspaceTabFill}" />
             </Trigger>
             <DataTrigger Binding="{Binding HasUnsavedChanges}" Value="True">
                 <Setter TargetName="WorkspaceDirty" Property="Visibility" Value="Visible" />
             </DataTrigger>
             <Trigger Property="IsSelected" Value="True">
-                <Setter TargetName="WorkspaceTabFace" Property="Background" Value="{DynamicResource Appearance.Surface.Panel}" />
-                <Setter TargetName="WorkspaceTabFace" Property="BorderBrush" Value="{DynamicResource Appearance.Focus}" />
-                <Setter TargetName="WorkspaceTabFace" Property="Margin" Value="0,0,0,-1" />
-                <Setter Property="Panel.ZIndex" Value="2" />
+                <Setter TargetName="WorkspaceTabFace" Property="Background" Value="{DynamicResource Appearance.WorkspaceTabFill}" />
             </Trigger>
         </ControlTemplate.Triggers>
     </ControlTemplate>
@@ -106,12 +105,18 @@
     </ControlTemplate>
 
     <ControlTemplate x:Key="MainStatusBar" TargetType="{x:Type StatusBar}">
-        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}"
-                SnapsToDevicePixels="True">
-            <ItemsPresenter VerticalAlignment="Center" />
-        </Border>
+        <ItemsPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" SnapsToDevicePixels="True" />
     </ControlTemplate>
+    <ItemsPanelTemplate x:Key="MainStatusColumns">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+        </Grid>
+    </ItemsPanelTemplate>
 
     <ControlTemplate x:Key="PackSearch" TargetType="{x:Type TextBox}">
         <Grid>

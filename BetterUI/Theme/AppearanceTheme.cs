@@ -114,6 +114,7 @@ internal sealed class AppearanceTheme : IDisposable
                 candidate.Styles.Windows.Attach(app);
                 candidate.Styles.Splitters.Attach(app);
                 candidate.Styles.VisualEditors.Attach(app);
+                candidate.Styles.ViewportGrids.Attach(app);
                 windowStyles.Attach();
             }
             catch

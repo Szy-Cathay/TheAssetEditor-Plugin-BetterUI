@@ -12,6 +12,13 @@ public enum AppearanceAccent { Blue, Teal, Amber, Violet, Coral }
 [JsonConverter(typeof(JsonStringEnumConverter<AppearanceDensity>))]
 public enum AppearanceDensity { Compact, Standard, Comfortable }
 
+[Flags]
+public enum KitbashPanel
+{
+    None = 0, Tools = 1, Rail = 2, Options = 4, Sidebar = 8, Player = 16, Stats = 32, Axis = 64,
+    Tree = 128, Details = 256, Effects = 512, Timeline = 1024, Playback = 2048, Status = 4096,
+}
+
 public sealed record AppearanceSettings
 {
     public const int CurrentSchemaVersion = 1;
@@ -25,6 +32,10 @@ public sealed record AppearanceSettings
     public AppearanceAccent Accent { get; set; } = AppearanceAccent.Blue;
     public AppearanceDensity Density { get; set; } = AppearanceDensity.Standard;
     public int FontScale { get; set; } = 100;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public KitbashPanel HiddenKitbashPanels { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, KitbashPanel>? HiddenViewportPanels { get; set; }
 
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? OtherFields { get; set; }
@@ -46,5 +57,7 @@ public sealed record AppearanceSettings
         Accent = settings.Accent;
         Density = settings.Density;
         FontScale = settings.FontScale;
+        HiddenKitbashPanels = settings.HiddenKitbashPanels;
+        HiddenViewportPanels = settings.HiddenViewportPanels;
     }
 }

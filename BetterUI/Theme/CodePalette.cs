@@ -15,6 +15,16 @@ internal sealed class CodePalette(bool dark)
     private readonly SolidColorBrush _blue = Brush(dark ? 0xA7C3FF : 0x294F96);
     private readonly SolidColorBrush _violet = Brush(dark ? 0xD4B6F0 : 0x6A4388);
 
+    private readonly SolidColorBrush _comment = Brush(dark ? 0x93AF91 : 0x49734B);
+
+    // These are the native XML definition's colours, before our generic hue mapping.
+    public SolidColorBrush MapXml(Color color) =>
+        color == Colors.DarkMagenta ? _blue :
+        color == Colors.Red ? _teal :
+        color == Colors.Blue ? _amber :
+        color == Colors.Green ? _comment :
+        color == Colors.Teal ? _violet : MapSyntax(color);
+
     public SolidColorBrush MapSyntax(Color color)
     {
         var max = Math.Max(color.R, Math.Max(color.G, color.B));

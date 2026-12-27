@@ -50,6 +50,9 @@ internal sealed class PackLabelStyles(ThemeStyles styles)
 
     private void Track(PackFileBrowserView browser)
     {
+        // The main explorer binds its own row template. Dialogs still use the native labels.
+        if (browser.Parent?.GetType().FullName == "AssetEditor.Views.FileTreeView")
+            return;
         if (_active && !_browsers.ContainsKey(browser))
         {
             var labels = new BrowserLabels(browser, styles);
@@ -66,6 +69,7 @@ internal sealed class PackLabelStyles(ThemeStyles styles)
 
         public void Attach()
         {
+            browser.ContextMenuOpening += CheckCommands;
             browser.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(Scrolled));
             browser.AddHandler(TreeViewItem.ExpandedEvent, new RoutedEventHandler(Expanded), true);
             RequestScan();
@@ -73,12 +77,22 @@ internal sealed class PackLabelStyles(ThemeStyles styles)
 
         public void Restore()
         {
+            browser.ContextMenuOpening -= CheckCommands;
             browser.RemoveHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(Scrolled));
             browser.RemoveHandler(TreeViewItem.ExpandedEvent, new RoutedEventHandler(Expanded));
             _scan?.Abort();
             foreach (var change in _changes.Values)
                 change.Restore();
             _changes.Clear();
+        }
+
+        private static void CheckCommands(object sender, ContextMenuEventArgs args)
+        {
+            if (sender is PackFileBrowserView { DataContext: PackFileBrowserViewModel model } browser &&
+                browser.FindName("tvParameters") is TreeView tree &&
+                args.OriginalSource is Visual source && tree.IsAncestorOf(source) &&
+                model.ContextMenu is not { Count: > 0 })
+                args.Handled = true;
         }
 
         private void Scrolled(object sender, ScrollChangedEventArgs args)

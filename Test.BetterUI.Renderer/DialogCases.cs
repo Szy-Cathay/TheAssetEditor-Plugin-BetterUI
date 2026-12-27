@@ -12,6 +12,9 @@ namespace Test.Appearance.Renderer;
 internal enum SettingsPage
 {
     General,
+    PackFiles,
+    Viewport,
+    Storage,
     Installed,
     Browse,
     BetterUI,
@@ -76,12 +79,18 @@ internal sealed class DialogCases(IServiceProvider services, Window owner, Edito
     internal static void SelectSettingsPage(Window window, SettingsPage page)
     {
         var (outer, pluginPage, plugins) = SettingsTabs(window);
+        if (page is SettingsPage.PackFiles or SettingsPage.Viewport or SettingsPage.Storage)
+        {
+            // These native forms precede Plugins in 0.81. They live under General in 0.80.
+            outer.SelectedIndex = page switch { SettingsPage.PackFiles => 1, SettingsPage.Viewport => 2, _ => 3 };
+            return;
+        }
         if (page == SettingsPage.BetterUI)
         {
             var settings = (SettingsViewModel)window.DataContext;
             settings.SelectedPluginSettingsPage = settings.PluginSettingsPages.Single(item => item.PluginId == "better-ui");
             outer.SelectedItem = outer.Items.OfType<TabItem>().Single(tab => tab.Content is Grid grid &&
-                grid.Children.OfType<ListBox>().Any(list =>
+                NativeLayoutSnapshot.Logical(grid).OfType<ListBox>().Any(list =>
                     BindingOperations.GetBinding(list, ItemsControl.ItemsSourceProperty)?.Path.Path == "PluginSettingsPages"));
             return;
         }

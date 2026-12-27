@@ -7,18 +7,38 @@
     <RootNamespace>Editors.Appearance</RootNamespace>
     <PluginId>better-ui</PluginId>
     <PluginName>BetterUI</PluginName>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <PluginDescription>Modern dark and light themes, accent colors, type scaling, and interface density for AssetEditor.</PluginDescription>
     <PluginAuthor>Szy-Cathay</PluginAuthor>
     <AssetEditorBuiltInPlugin>false</AssetEditorBuiltInPlugin>
     <OutputPath Condition="'$(AppearancePackageOutput)' != ''">$(AppearancePackageOutput)</OutputPath>
   </PropertyGroup>
   <Import Project="$(AssetEditorDir)Editors\Plugin.props" />
+  <PropertyGroup>
+    <!-- Use the compiler restored by AE's ContentProject tool manifest. -->
+    <GridEffectCompiler Condition="'$(GridEffectCompiler)' == ''">$(NuGetPackageRoot)dotnet-mgcb/3.8.1.303/tools/net6.0/any/mgfxc.dll</GridEffectCompiler>
+    <BoneEffectOutput>obj/$(Configuration)/$(TargetFramework)/Skeleton.mgfxo</BoneEffectOutput>
+    <GridEffectOutput>obj/$(Configuration)/$(TargetFramework)/GroundGrid.mgfxo</GridEffectOutput>
+    <CscPlotOutput>obj/$(Configuration)/$(TargetFramework)/CscPlot.ps</CscPlotOutput>
+  </PropertyGroup>
+  <Import Project="Theme/CscPlot.targets" />
+  <Target Name="CompileSkeleton" BeforeTargets="PrepareResourceNames"
+          Inputs="Theme/Skeleton.fx;$(GridEffectCompiler)" Outputs="$(BoneEffectOutput)">
+    <Exec Command="dotnet &quot;$(GridEffectCompiler)&quot; &quot;Theme/Skeleton.fx&quot; &quot;$(BoneEffectOutput)&quot; /Profile:DirectX_11" />
+  </Target>
+  <Target Name="CompileGroundGrid" BeforeTargets="PrepareResourceNames"
+          Inputs="Theme/GroundGrid.fx;$(GridEffectCompiler)" Outputs="$(GridEffectOutput)">
+    <Error Condition="!Exists('$(GridEffectCompiler)')" Text="Restore the MonoGame tools in $(AssetEditorDir)GameWorld/ContentProject before building BetterUI." />
+    <Exec Command="dotnet &quot;$(GridEffectCompiler)&quot; &quot;Theme/GroundGrid.fx&quot; &quot;$(GridEffectOutput)&quot; /Profile:DirectX_11" />
+  </Target>
   <ItemGroup>
     <ProjectReference Include="$(AssetEditorDir)Shared\SharedCore\Shared.Core\Shared.Core.csproj" />
     <ProjectReference Include="$(AssetEditorDir)Shared\SharedUI\Shared.Ui\Shared.Ui.csproj" />
     <ProjectReference Include="$(AssetEditorDir)Editors\Shared\Editors.Shared.Core\Editors.Shared.Core.csproj" />
     <EmbeddedResource Include="Theme\HostBrushMap.json" />
+    <EmbeddedResource Include="$(BoneEffectOutput)" LogicalName="BetterUI.Skeleton.mgfxo" />
+    <EmbeddedResource Include="$(CscPlotOutput)" LogicalName="BetterUI.CscPlot.ps" />
+    <EmbeddedResource Include="$(GridEffectOutput)" LogicalName="BetterUI.GroundGrid.mgfxo" />
     <InternalsVisibleTo Include="Test.BetterUI" />
   </ItemGroup>
 </Project>

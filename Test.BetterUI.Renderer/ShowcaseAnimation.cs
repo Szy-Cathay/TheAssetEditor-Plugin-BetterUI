@@ -22,7 +22,7 @@ internal sealed partial class RenderRun
         var splitter = grid.Children.OfType<GridSplitter>().Single(split => Grid.GetColumn(split) == 1);
         var edges = CaptureSurface.Elements(_main).Where(item => item.IsVisible &&
             (item.Name == "AppearanceSplitterLeftEdge" || item.Name == "AppearanceSplitterRightEdge")).ToArray();
-        var expected = left ? 1 : 2;
+        const int expected = 1;
         var bar = BoundsInMain(splitter);
         if (Math.Abs(bar.Width - 7) > 0.5 || splitter.Template.FindName("DividerLine", splitter) != null)
             throw new InvalidOperationException("The vertical gutter has an unexpected visible divider.");
@@ -38,7 +38,7 @@ internal sealed partial class RenderRun
         if (empty || !left)
         {
             var card = CaptureSurface.Elements(_main).OfType<Border>().Single(border => border.IsVisible &&
-                border.Name == (empty ? "AppearanceEmptyWorkspaceCard" : "AppearanceWorkspaceAccentFrame"));
+                border.Name == (empty ? "AppearanceWorkspaceCard" : "AppearanceKitbashSidebarCard"));
             var cardArea = BoundsInMain(card);
             var area = new Rect(bar.Left - 50, cardArea.Top - 6, bar.Width + (left ? 100 : 228), empty ? cardArea.Height + 12 : 230);
             save(left ? "LeftSplitterHover" : "RightSplitterHover", area);

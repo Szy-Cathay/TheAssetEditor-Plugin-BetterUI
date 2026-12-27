@@ -101,6 +101,30 @@ internal static class LayoutAudit
             }
         }
 
+        // In Kitbash and the animation host, the rounded frame is a sibling of the actual content.
+        foreach (var sidebar in nodes.Where(card => card.IsVisible &&
+                     (card.GetType().Name is "SceneExplorerView" or "SceneItemEditorView" ||
+                     card.Name is "AppearanceAnimationWorkflow" or "AppearanceVisualTreeCard" or
+                     "AppearanceAudioEditorWorkspace" or "AppearanceVfxInspector" or "AppearanceVisualSidebar" or
+                     "AppearanceTwuiComponent" or "AppearanceCampaignSections" or "AppearanceAudioDetails" or
+                     "AppearanceMusicEvents" or "AppearanceMusicDatCode" or "AppearanceMetadataAttributeCard")))
+        {
+            var fields = CaptureSurface.Elements(sidebar).Where(node => node.IsVisible).ToArray();
+            foreach (var tab in fields.OfType<TabItem>())
+                if (tab.FontWeight != FontWeights.Normal)
+                    yield return $"InspectorTabWeight '{tab.Header}' selected={tab.IsSelected}";
+            foreach (var text in fields.OfType<TextBlock>().Where(t => t.FontWeight != FontWeights.Normal))
+            {
+                // Primary buttons, warning messages and numeric mesh statistics are not headings.
+                if (Ancestor<Button>(text) != null || Equals(text.Foreground, text.TryFindResource("Appearance.Warning")) ||
+                    sidebar.GetType().Name == "SceneItemEditorView" &&
+                    BindingOperations.GetBinding(text, TextBlock.TextProperty)?.Source is TextBlock metric &&
+                    BindingOperations.GetBinding(metric, TextBlock.TextProperty)?.Path.Path is "Mesh.VertexCount" or "Mesh.IndexCount")
+                    continue;
+                yield return $"InspectorHeadingWeight {sidebar.Name} '{text.Text}' {text.FontWeight}";
+            }
+        }
+
         foreach (var finding in InspectChrome(window, nodes))
             yield return finding;
         foreach (var finding in AnimationControls(window, nodes))
@@ -129,7 +153,10 @@ internal static class LayoutAudit
         {
             if (Math.Abs(caption.ActualHeight - 32) > Epsilon)
                 yield return $"CaptionHeight {window.GetType().Name} {caption.ActualHeight}";
-            var expected = window.TryFindResource("TitleBar.Static.Background") as SolidColorBrush;
+            var expected = isMain ? Brushes.Transparent : window.TryFindResource("TitleBar.Static.Background") as SolidColorBrush;
+            if (isMain && (window.FindName("rootGrid") is not Grid canvas ||
+                !Equals(canvas.Background, window.TryFindResource("Appearance.Surface.Canvas"))))
+                yield return "MainCaptionCanvasMismatch";
             var actual = caption switch { Border border => border.Background, Panel panel => panel.Background, _ => null };
             if (actual is not SolidColorBrush title || expected == null || title.Color != expected.Color)
                 yield return $"CaptionBackgroundMismatch {window.GetType().Name} {actual}/{expected}";
@@ -181,11 +208,17 @@ internal static class LayoutAudit
         {
             if (tabs.Margin != new Thickness(0, 0, 7, 7) || workspace.BorderThickness != new Thickness(0))
                 yield return "WorkspaceOuterMargin";
-            var empty = nodes.OfType<Border>().SingleOrDefault(node => node.Name == "AppearanceEmptyWorkspaceCard");
-            if (empty == null || empty.IsVisible == tabs.HasItems || empty.BorderThickness != new Thickness(1) ||
-                empty.CornerRadius != new CornerRadius(8) || !Equals(empty.Background, window.TryFindResource("Appearance.Surface.Panel")))
-                yield return "EmptyWorkspaceCard";
-            var rule = nodes.OfType<Border>().SingleOrDefault(node => node.Name == "AppearanceWorkspaceAccentFrame");
+            var shellCard = nodes.OfType<Border>().SingleOrDefault(node => node.Name == "AppearanceWorkspaceCard");
+            if (shellCard == null || !shellCard.IsVisible || shellCard.BorderThickness != new Thickness(1) ||
+                shellCard.CornerRadius != new CornerRadius(8) || shellCard.Clip != null || Grid.GetRowSpan(shellCard) != 2 ||
+                !Equals(shellCard.BorderBrush, window.TryFindResource("Appearance.Border")) ||
+                !Equals(shellCard.Background, window.TryFindResource("Appearance.Surface.Panel")) ||
+                !BoundsIn(shellCard, window).Contains(BoundsIn(workspace, window)))
+                yield return "WorkspaceCard";
+            var rule = nodes.OfType<Border>().SingleOrDefault(node => node.Name == "AppearanceWorkspaceSurfaceBounds");
+            if (rule == null || rule.BorderThickness != default || rule.BorderBrush != null || rule.IsHitTestVisible ||
+                nodes.Any(node => node.Name is "AppearanceWorkspaceTabConnector" or "AppearanceWorkspaceAccentFrame"))
+                yield return "UnexpectedWorkspaceOutline";
             var visualWorkspace = nodes.OfType<Border>().SingleOrDefault(node => node.IsVisible &&
                 node.Name is "AppearanceVisualWorkspace" or "AppearanceDocumentWorkspace" or "AppearanceMetadataEntryCard" or "AppearanceAudioHierarchy");
             var expectedRight = BoundsIn(workspace, window).Right;
@@ -193,7 +226,6 @@ internal static class LayoutAudit
                 editor.Children.OfType<GridSplitter>().FirstOrDefault(splitter => Grid.GetColumn(splitter) == 1) is { } vertical)
             {
                 var gutter = BoundsIn(vertical, window);
-                expectedRight = gutter.Left;
                 var card = nodes.OfType<Border>().SingleOrDefault(node => node.IsVisible &&
                     node.Name is "AppearanceKitbashSidebarCard" or "AppearanceEditorHostSidebarCard");
                 if (card == null || card.CornerRadius != new CornerRadius(8) || card.BorderThickness != new Thickness(1) ||
@@ -204,27 +236,28 @@ internal static class LayoutAudit
             {
                 var surface = BoundsIn(visualWorkspace, window);
                 var frame = rule != null ? BoundsIn(rule, window) : Rect.Empty;
-                if (rule is not { IsVisible: true, Opacity: 1 } || visualWorkspace.CornerRadius != new CornerRadius(8) ||
-                    visualWorkspace.BorderThickness != new Thickness(0) || rule.BorderThickness != new Thickness(1) ||
-                    !Equals(rule.BorderBrush, window.TryFindResource("Appearance.Focus")) ||
+                if (visualWorkspace.CornerRadius != new CornerRadius(8) || visualWorkspace.BorderThickness != default ||
                     Math.Abs(frame.Left - surface.Left) > Epsilon || Math.Abs(frame.Top - surface.Top) > Epsilon ||
                     Math.Abs(frame.Right - surface.Right) > Epsilon || Math.Abs(frame.Bottom - surface.Bottom) > Epsilon)
-                    yield return "VisualEditorWorkspaceAccentRule";
+                    yield return "VisualEditorWorkspaceBounds";
             }
-            else if (rule == null || rule.IsVisible != tabs.HasItems || (tabs.HasItems &&
-                (rule.BorderThickness != new Thickness(1) || rule.CornerRadius.BottomRight != 8 || rule.IsHitTestVisible ||
-                 !Equals(rule.BorderBrush, window.TryFindResource("Appearance.Focus")) ||
-                 Math.Abs(rule.ActualHeight - workspace.ActualHeight) > Epsilon ||
-                 Math.Abs(BoundsIn(rule, window).Right - expectedRight) * VisualTreeHelper.GetDpi(window).DpiScaleX > 1.01)))
-                yield return "WorkspaceAccentRule";
-            foreach (var tab in CaptureSurface.Elements(tabs).OfType<TabItem>().Where(tab => tab.IsVisible && tab.IsSelected &&
+            else if (tabs.HasItems && rule != null &&
+                (Math.Abs(rule.ActualHeight - workspace.ActualHeight) > Epsilon ||
+                 Math.Abs(BoundsIn(rule, window).Right - expectedRight) * VisualTreeHelper.GetDpi(window).DpiScaleX > 1.01))
+                yield return "WorkspaceSurfaceBounds";
+            foreach (var tab in nodes.OfType<TabItem>().Where(tab => tab.IsVisible &&
                          ItemsControl.ItemsControlFromItemContainer(tab) == tabs))
-                if (tab.Template?.FindName("WorkspaceTabFace", tab) is not Border face || face.CornerRadius != new CornerRadius(5, 5, 0, 0) ||
-                    face.BorderThickness != new Thickness(1, 1, 1, 0) || !Equals(face.BorderBrush, rule?.BorderBrush) ||
-                    !Equals(face.Background, window.TryFindResource("Appearance.Surface.Panel")) ||
-                    !Equals(tab.Foreground, window.TryFindResource("Appearance.Text")) ||
-                    Math.Abs(BoundsIn(face, window).Bottom - BoundsIn(workspace, window).Top) > Epsilon)
-                    yield return "WorkspaceTabDoesNotJoinFrame";
+            {
+                if (tab.Template?.FindName("WorkspaceTabFace", tab) is not Border face ||
+                    face.CornerRadius != new CornerRadius(8) || face.BorderThickness != default ||
+                    !Equals(tab.Foreground, window.TryFindResource(tab.IsSelected ? "Appearance.Text" : "Appearance.Muted")) ||
+                    (tab.IsSelected || tab.IsMouseOver
+                        ? !Equals(face.Background, window.TryFindResource("Appearance.WorkspaceTabFill"))
+                        : face.Background is not SolidColorBrush { Color.A: 0 }) ||
+                    shellCard == null || !BoundsIn(shellCard, window).Contains(BoundsIn(face, window)) ||
+                    BoundsIn(face, window).Bottom > BoundsIn(workspace, window).Top - 3)
+                    yield return "WorkspaceTabInsideCard";
+            }
         }
         if (!isMain)
             yield break;
@@ -232,19 +265,30 @@ internal static class LayoutAudit
         var browser = nodes.OfType<PackFileBrowserView>().FirstOrDefault(control => control.IsVisible);
         if (browser?.Content is Grid pane)
         {
-            var left = pane.Children.OfType<FrameworkElement>().Select(child => BoundsIn(child, window).Left).ToArray();
-            if (browser.Margin != new Thickness(10, 8, 10, 8) || left.Max() - left.Min() > Epsilon)
+            var tree = pane.Children.OfType<TreeView>().Single();
+            var search = pane.Children.OfType<Grid>().Single(child => Grid.GetRow(child) == 1);
+            if (browser.Background is not SolidColorBrush { Color.A: 0 } || browser.BorderThickness != default ||
+                browser.Parent is Control { BorderThickness: var outline } && outline != default ||
+                Math.Abs(BoundsIn(tree, window).Left - BoundsIn(search, window).Left) > Epsilon ||
+                Math.Abs(BoundsIn(tree, window).Right - BoundsIn(search, window).Right) > Epsilon)
                 yield return "PackBrowserColumnEdges";
         }
+        if (nodes.OfType<Menu>().FirstOrDefault(m => m.Name == "MainMenuBar") is { } menu)
+            foreach (var item in menu.Items.OfType<MenuItem>().Where(i => i.IsVisible))
+                if (item.Template?.FindName("Chrome", item) is not Border face ||
+                    face.CornerRadius != new CornerRadius(5) || face.Padding.Left != 11 || face.Padding.Right != 11)
+                    yield return $"MainMenuFace {item.Header}";
         if (window.FindName("rootGrid") is Grid root && root.Children.OfType<StatusBar>().FirstOrDefault() is { } status)
         {
-            if (Math.Abs(status.ActualHeight - 24) > Epsilon || status.Padding != new Thickness(10, 0, 10, 0))
+            if (Math.Abs(status.ActualHeight - 24) > Epsilon || status.Padding != new Thickness(10, 0, 10, 0) ||
+                status.BorderThickness != default || status.Background is not SolidColorBrush { Color.A: 0 })
                 yield return $"MainStatusBarMetrics {status.ActualHeight:F1} {status.Padding}";
             var bar = BoundsIn(status, window);
-            foreach (var label in status.Items.OfType<StatusBarItem>().Where(item => item.IsVisible).Select(item => item.Content).OfType<TextBlock>())
+            foreach (var label in CaptureSurface.Elements(status).OfType<TextBlock>().Where(label => label.IsVisible))
             {
                 var text = BoundsIn(label, window);
-                if (text.Left < bar.Left + 10 - Epsilon || Math.Abs(text.Top + text.Height / 2 - bar.Top - bar.Height / 2) > Epsilon)
+                if (text.Left < bar.Left + 10 - Epsilon || text.Right > bar.Right - 10 + Epsilon ||
+                    Math.Abs(text.Top + text.Height / 2 - bar.Top - bar.Height / 2) > Epsilon)
                     yield return $"MainStatusBarLabelAlignment '{label.Text}'";
             }
         }
@@ -286,7 +330,11 @@ internal static class LayoutAudit
         foreach (var row in nodes.OfType<DockPanel>().Where(panel => panel.Name == "AppearanceMetadataField" &&
                      panel.IsVisible && !VisibleBounds(panel, window).IsEmpty))
         {
-            if (row.Children is not [ContentControl warning, Label label, Border { Child: FrameworkElement field }] ||
+            var frame = row.Children.Count == 3 ? row.Children[2] : null;
+            if (frame is Grid { Name: "AppearanceMetadataSlot", Children: [Border inner] })
+                frame = inner;
+            if (row.Children is not [ContentControl warning, Label label, _] ||
+                frame is not Border { Name: "AppearanceMetadataInputFrame", Child: FrameworkElement field } ||
                 row.Margin.Bottom != 6 || label.Width != 108 || label.Margin.Right != 8 ||
                 label.FontWeight != FontWeights.Normal ||
                 !HasFieldNameBinding(label) ||
@@ -296,7 +344,14 @@ internal static class LayoutAudit
                 continue;
             }
 
-            if (field is TextBox text)
+            if (field is Grid { Name: "AppearanceSuperBoolean", Children: [TextBox native, CheckBox check] })
+            {
+                if (BindingOperations.GetBinding(native, TextBox.TextProperty)?.Path.Path != "ValueAsString" ||
+                    BindingOperations.GetBinding(check, ToggleButton.IsCheckedProperty) is not { Mode: BindingMode.TwoWay, Path.Path: "ValueAsString" } ||
+                    check.IsVisible == native.IsVisible || check.IsEnabled == native.IsReadOnly)
+                    yield return "Boolean field lost its validation editor, read-only state or binding.";
+            }
+            else if (field is TextBox text)
             {
                 if (text.MinHeight != 24 || BindingOperations.GetBinding(text, TextBox.TextProperty)?.Mode != BindingMode.TwoWay ||
                     BindingOperations.GetBinding(text, TextBox.IsReadOnlyProperty)?.Path.Path != "IsReadOnly" ||
@@ -325,12 +380,66 @@ internal static class LayoutAudit
     private static bool IsFloatingEditor(DependencyObject? view) => view?.GetType().FullName is
         "Editors.KitbasherEditor.Core.KitbasherView" or "Editors.Shared.Core.Common.BaseControl.EditorHostView";
 
+    internal static IEnumerable<string> CheckKitbashViewport(Window window, FrameworkElement[] visual)
+    {
+        var scene = visual.OfType<GameWorld.Core.WpfWindow.D3D11Host>().Single();
+        var bounds = BoundsIn(scene, window);
+        var viewport = visual.OfType<Grid>().SingleOrDefault(grid =>
+            grid.Clip is RectangleGeometry { RadiusX: 8, RadiusY: 8 } && scene.IsDescendantOf(grid));
+        var frame = viewport == null ? Rect.Empty : BoundsIn(viewport, window);
+        if (Math.Abs(frame.Left - bounds.Left) > Epsilon || Math.Abs(frame.Top - bounds.Top) > Epsilon ||
+            Math.Abs(frame.Right - bounds.Right) > Epsilon || Math.Abs(frame.Bottom - bounds.Bottom) > Epsilon)
+            yield return $"KitbashViewportClip {frame} vs {bounds}";
+        Border Card(string name) => visual.OfType<Border>().Single(item => item.Name == "AppearanceKitbash" + name);
+        var tools = BoundsIn(Card("Tools"), window);
+        var rail = BoundsIn(Card("Rail"), window);
+        var panel = BoundsIn(Card("SidebarCard"), window);
+        var options = visual.OfType<Border>().SingleOrDefault(item => item.Name == "AppearanceKitbashViewportOptions");
+        var player = BoundsIn(Card("Player"), window);
+        var axis = BoundsIn(visual.Single(item => item.Name == "AppearanceKitbashAxis"), window);
+        var stats = visual.OfType<TextBlock>().Single(item => item.Name == "AppearanceKitbashStats");
+        var readout = BoundsIn(stats, window);
+        if (Math.Abs(bounds.Right - panel.Right - 10) > Epsilon || Math.Abs(bounds.Top + 10 - panel.Top) > Epsilon ||
+            panel.Bottom > axis.Top + Epsilon || !bounds.Contains(panel))
+            yield return $"KitbashFloatingInspector {panel} in {bounds}";
+        if (!bounds.Contains(tools) || !bounds.Contains(rail) || tools.Bottom >= rail.Top ||
+            Math.Abs(rail.Left - tools.Left) > Epsilon || Math.Abs(tools.Top - panel.Top) > Epsilon ||
+            Card("Rail").Clip is not RectangleGeometry { RadiusX: 8 } || Card("Tools").CornerRadius != new CornerRadius(8))
+            yield return $"KitbashFloatingTools {tools} {rail}";
+        if (options != null)
+        {
+            var area = BoundsIn(options, window);
+            if (!bounds.Contains(area) || area.IntersectsWith(tools) || area.IntersectsWith(panel) || Math.Abs(area.Top - panel.Top) > Epsilon ||
+                options.CornerRadius != new CornerRadius(8) || options.Child is not ContentControl { Content: FrameworkElement })
+                yield return $"KitbashViewportOptions {area} overlaps tools or inspector";
+        }
+        else if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("BETTERUI_QA_BLENDER_CONTROLS")))
+            yield return "MissingBlenderViewportOptions";
+        var menu = visual.OfType<Menu>().First();
+        if (BoundsIn(menu, window).Bottom > bounds.Top + Epsilon || !bounds.Contains(player) ||
+            Math.Abs(bounds.Bottom - player.Bottom - 10) > Epsilon || Math.Abs(player.Left - bounds.Left - 10) > Epsilon ||
+            Math.Abs(bounds.Right - player.Right - 10) > Epsilon || Card("Player").CornerRadius != new CornerRadius(8))
+            yield return $"KitbashAnimationPlacement {player} in {bounds}";
+        if (Math.Abs(axis.Right - bounds.Right) > Epsilon || Math.Abs(axis.Bottom - player.Top) > Epsilon ||
+            Math.Abs(readout.Left - bounds.Left - 12) > Epsilon || Math.Abs(readout.Bottom - player.Top + 10) > Epsilon ||
+            readout.IntersectsWith(rail) || stats.IsHitTestVisible || !stats.Text.StartsWith("FPS: ") || !stats.Text.Contains('\n'))
+            yield return $"KitbashHud {axis} {readout} '{stats.Text}'";
+        // Verify the real WPF input route without activating a window or generating mouse events.
+        var openPoints = new[] { new Point(readout.Left + 8, readout.Top + 8),
+            new Point(rail.Left + 14, rail.Bottom + 4), new Point(tools.Left + 12, tools.Top - 5) };
+        foreach (var point in openPoints.Where(bounds.Contains))
+            if (window.InputHitTest(point) != scene)
+                yield return $"KitbashSceneInputBlocked {point} by {window.InputHitTest(point)?.GetType().Name}";
+    }
+
     private static IEnumerable<string> Kitbash(Window window, FrameworkElement[] nodes)
     {
         if (nodes.OfType<UserControl>().FirstOrDefault(view => view.IsVisible &&
             view.GetType().FullName == "Editors.KitbasherEditor.Core.KitbasherView") is not { } kitbash)
             yield break;
         var visual = CaptureSurface.Elements(kitbash).Where(element => element.IsVisible).ToArray();
+        foreach (var issue in CheckKitbashViewport(window, visual))
+            yield return issue;
         if (visual.SingleOrDefault(element => element.Name == "AppearanceKitbashOutlinerHeader") is not { ActualHeight: 28 })
             yield return "MissingKitbashOutlinerHeader";
         var animationBar = visual.OfType<ToggleButton>().SingleOrDefault(button => button.Name == "AppearanceKitbashAnimationBar");
@@ -361,7 +470,7 @@ internal static class LayoutAudit
             var headerBounds = BoundsIn(tabs, window);
             var bodyBounds = BoundsIn((ScrollViewer)inspector.Content, window);
             if (inspector.Template.FindName("AppearanceKitbashInspectorLayout", inspector) is not Grid { RowDefinitions.Count: 2 } ||
-                kitbash.Content is not Grid { RowDefinitions.Count: 5 } || Grid.GetRow(inspector) != 4 ||
+                kitbash.Content is not Grid { RowDefinitions.Count: 7 } || Grid.GetRow(inspector) != 4 ||
                 Math.Abs(headerBounds.Bottom - bodyBounds.Top) > Epsilon ||
                 headers.Length == 0 || headers.Select(header => BoundsIn(header, window).Top).Max() -
                 headers.Select(header => BoundsIn(header, window).Top).Min() > Epsilon)
@@ -577,7 +686,7 @@ internal static class LayoutAudit
     public static IEnumerable<PackContrast> PackSuffixes(FrameworkElement[] nodes)
     {
         foreach (var label in nodes.OfType<TextBlock>().Where(label =>
-                     label.IsVisible && label.Text.Trim() is "[只读]" or "[活动]" or "[当前]"))
+                     label.IsVisible && (label.Name == "AppearancePackCurrent" || label.Text.Trim() is "[只读]" or "[活动]" or "[当前]")))
         {
             var selected = false;
             var selectionActive = false;
@@ -590,7 +699,7 @@ internal static class LayoutAudit
                 break;
             }
             // The AE template paints the selected row via a border separate from the label.
-            var background = selected
+            var background = label.Name == "AppearancePackCurrent" ? Background(label) : selected
                 ? label.TryFindResource(selectionActive ? "TreeViewItem.Selected.Background" :
                     "TreeViewItem.Selected.Inactive.Background") as Brush ?? Background(label)
                 : Background(label);

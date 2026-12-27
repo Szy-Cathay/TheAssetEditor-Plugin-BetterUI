@@ -72,9 +72,12 @@ internal sealed class SplitterStyles(ThemeStyles styles)
             layout.Set(splitter, Panel.ZIndexProperty, 2);
             layout.Set(splitter, GridSplitter.ResizeDirectionProperty, vertical ? GridResizeDirection.Columns : GridResizeDirection.Rows);
             layout.Set(splitter, FrameworkElement.CursorProperty, vertical ? Cursors.SizeWE : Cursors.SizeNS);
+            var kitbashRow = !vertical && grid.Parent is UserControl host && host.GetType().FullName == KitbashStyles.ViewName;
             layout.Set(splitter, FrameworkElement.MarginProperty,
+                workspaceGutter && grid.Parent is UserControl animation && animation.GetType().FullName == AnimationEditorStyles.HostView
+                    ? new Thickness(0, SceneOverlay.Inset, 0, SceneOverlay.Axis) :
                 workspaceGutter ? new Thickness(0) :
-                vertical ? new Thickness(-3, 0, -3, 0) : new Thickness(0, -3, 0, -3));
+                vertical ? new Thickness(-3, 0, -3, 0) : new Thickness(0, -3, kitbashRow ? KitbashViewportLayout.Inset : 0, -3));
             if (vertical)
             {
                 layout.Set(splitter, FrameworkElement.WidthProperty, 7d);
@@ -88,7 +91,7 @@ internal sealed class SplitterStyles(ThemeStyles styles)
                 layout.Set(splitter, FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
                 if (row != null)
                     layout.Set(row, RowDefinition.HeightProperty, new GridLength(1));
-                if (grid.Parent is UserControl view && view.GetType().FullName == KitbashStyles.ViewName)
+                if (kitbashRow)
                     layout.Set(splitter, GridSplitter.ResizeBehaviorProperty, GridResizeBehavior.PreviousAndNext);
             }
             if (workspaceGutter)

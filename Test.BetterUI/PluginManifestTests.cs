@@ -24,7 +24,7 @@ public class PluginManifestTests
             Assert.That(manifest.Id, Is.EqualTo("better-ui").And.EqualTo(info.Id));
             Assert.That(manifest.Name, Is.EqualTo("BetterUI").And.EqualTo(info.Name));
             Assert.That(assembly.GetName().Name, Is.EqualTo("BetterUI"));
-            Assert.That(manifest.Version, Is.EqualTo(version).And.EqualTo("1.0.1"));
+            Assert.That(manifest.Version, Is.EqualTo(version).And.EqualTo("1.0.2"));
             Assert.That(manifest.AssetEditorVersion, Is.EqualTo(hostVersion));
             Assert.That(manifest.EntryAssembly, Is.EqualTo("BetterUI.dll"));
             Assert.That(manifest.DependsOn, Is.Empty);

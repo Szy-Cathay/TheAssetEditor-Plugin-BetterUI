@@ -5,6 +5,7 @@ using System.Windows.Media;
 using Editors.Appearance.Theme;
 using Serilog;
 using Shared.CoreLog;
+using Shared.Ui.Common;
 
 namespace Editors.Appearance.Compatibility;
 
@@ -18,6 +19,7 @@ internal sealed class WindowChromeStyles(ThemeStyles styles)
     {
         EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent, new RoutedEventHandler(OnLoaded));
         EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.UnloadedEvent, new RoutedEventHandler(OnUnloaded));
+        EventManager.RegisterClassHandler(typeof(ContextMenu), ContextMenu.OpenedEvent, new RoutedEventHandler(OnMenuOpened));
     }
 
     public void Attach(Application app)
@@ -50,6 +52,37 @@ internal sealed class WindowChromeStyles(ThemeStyles styles)
             layout.Restore();
     }
 
+    private static void OnMenuOpened(object sender, RoutedEventArgs args)
+    {
+        if (_active?.TryGetTarget(out var owner) == true && sender is ContextMenu menu)
+            owner.StyleTextMenu(menu);
+    }
+
+    private void StyleTextMenu(ContextMenu menu)
+    {
+        // WPF creates private subclasses for the built-in text editing popup. They skip
+        // both implicit styles. Keep its command targets, spell-check entries and gestures.
+        if (menu.PlacementTarget is not System.Windows.Controls.Primitives.TextBoxBase ||
+            menu.GetType() == typeof(ContextMenu) || menu.GetType().Assembly != typeof(ContextMenu).Assembly)
+            return;
+        var layout = new LayoutEdits();
+        layout.Set(menu, Control.TemplateProperty, styles.Template("ContextMenuChrome"));
+        foreach (var item in menu.Items.OfType<MenuItem>())
+        {
+            layout.Set(item, Control.TemplateProperty, styles.CompactMenuItemTemplate);
+            layout.Set(item, Control.FontWeightProperty, FontWeights.Normal);
+            if (item.Command is RoutedUICommand { OwnerType: var type, Name: var name } &&
+                type == typeof(ApplicationCommands) && name is "Cut" or "Copy" or "Paste" or "Undo" or "Redo" or "Delete" or "SelectAll")
+                layout.Set(item, HeaderedItemsControl.HeaderProperty, LocExtension.GetText("Appearance.Context." + name));
+        }
+        menu.Closed += Closed;
+        void Closed(object sender, RoutedEventArgs args)
+        {
+            menu.Closed -= Closed;
+            layout.Restore();
+        }
+    }
+
     private void Track(Window window)
     {
         if (_windows.ContainsKey(window))
@@ -67,7 +100,10 @@ internal sealed class WindowChromeStyles(ThemeStyles styles)
             {
                 layout.Set(title, FrameworkElement.MinHeightProperty, 32d);
                 layout.Set(title, FrameworkElement.HeightProperty, 32d);
-                layout.Resource(title, Panel.BackgroundProperty, "TitleBar.Static.Background");
+                if (main)
+                    layout.OverrideResourceValue(title, Panel.BackgroundProperty, Brushes.Transparent);
+                else
+                    layout.Resource(title, Panel.BackgroundProperty, "TitleBar.Static.Background");
                 var buttons = title.Children.OfType<Button>().ToArray();
                 for (var index = 0; index < buttons.Length; index++)
                 {
@@ -92,8 +128,6 @@ internal sealed class WindowChromeStyles(ThemeStyles styles)
                 layout.Set(content, FrameworkElement.MarginProperty, new Thickness(
                     Math.Max(8, margin.Left), Math.Max(8, margin.Top), Math.Max(8, margin.Right), Math.Max(8, margin.Bottom)));
             }
-            if (window.GetType().FullName == "Editors.Audio.AudioEditor.Presentation.NewAudioProject.NewAudioProjectWindow")
-                layout.Set(window, Window.SizeToContentProperty, SizeToContent.Height);
             _windows.Add(window, layout);
         }
         catch (Exception error)

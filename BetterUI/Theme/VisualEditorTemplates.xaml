@@ -1,6 +1,128 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ui="clr-namespace:Editors.Appearance.Compatibility"
                     xmlns:icons="clr-namespace:Material.Icons.WPF;assembly=Material.Icons.WPF">
+    <ui:CscDisplay x:Key="CscDisplay"/>
+    <DataTemplate x:Key="CscMode">
+        <TextBlock Text="{Binding Converter={StaticResource CscDisplay}, ConverterParameter=Mode}"
+                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+    </DataTemplate>
+    <HierarchicalDataTemplate x:Key="CscRoot" ItemsSource="{Binding Children}">
+        <DockPanel>
+            <icons:MaterialIcon Kind="MovieOutline" Width="15" Height="15" Margin="0,0,6,0"
+                                Foreground="{DynamicResource Appearance.Muted}"/>
+            <TextBlock Text="{Binding DisplayName, Converter={StaticResource CscDisplay}, ConverterParameter=Root}" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding Duration, Converter={StaticResource CscDisplay}, ConverterParameter=Duration}"
+                       Foreground="{DynamicResource Appearance.Muted}" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"
+                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" VerticalAlignment="Center"/>
+        </DockPanel>
+    </HierarchicalDataTemplate>
+    <HierarchicalDataTemplate x:Key="CscNode" ItemsSource="{Binding Children}">
+        <DockPanel Name="Node" Background="Transparent">
+            <DockPanel.ToolTip>
+                <StackPanel MaxWidth="480">
+                    <TextBlock Text="{Binding DisplayName}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding AssetPath}" TextWrapping="Wrap" Name="PathText"/>
+                    <TextBlock Text="{Binding ReadOnlyReason, Converter={StaticResource CscDisplay}, ConverterParameter=Reason}"
+                               TextWrapping="Wrap" Name="Reason"/>
+                </StackPanel>
+            </DockPanel.ToolTip>
+            <icons:MaterialIcon Kind="{Binding KindName, Converter={StaticResource CscDisplay}, ConverterParameter=Icon}"
+                                Width="15" Height="15" Margin="0,0,6,0" Foreground="{DynamicResource Appearance.Muted}"/>
+            <TextBlock Text="{Binding KindName, Converter={StaticResource CscDisplay}, ConverterParameter=Kind}"
+                       Margin="0,0,6,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Name="AppearanceCscLabel" TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource Appearance.Muted}" VerticalAlignment="Center">
+                <TextBlock.Text>
+                    <MultiBinding Mode="OneWay" Converter="{StaticResource CscDisplay}" ConverterParameter="Tree">
+                        <Binding Path="DisplayName"/>
+                        <Binding Path="KindName"/>
+                        <Binding Path="AssetPath"/>
+                        <Binding Path="Element.HeaderString"/>
+                    </MultiBinding>
+                </TextBlock.Text>
+            </TextBlock>
+        </DockPanel>
+        <HierarchicalDataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsEditable}" Value="False">
+                <Setter TargetName="Node" Property="Opacity" Value="0.74"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding ReadOnlyReason}" Value="{x:Null}">
+                <Setter TargetName="Reason" Property="Visibility" Value="Collapsed"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding AssetPath}" Value="">
+                <Setter TargetName="PathText" Property="Visibility" Value="Collapsed"/>
+            </DataTrigger>
+        </HierarchicalDataTemplate.Triggers>
+    </HierarchicalDataTemplate>
+    <ui:BmdDisplay x:Key="BmdDisplay"/>
+    <DataTemplate x:Key="BmdAdd">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <icons:MaterialIcon Kind="Plus" Width="17" Height="17"/>
+            <icons:MaterialIcon Kind="ChevronDown" Width="13" Height="13"/>
+        </StackPanel>
+    </DataTemplate>
+    <HierarchicalDataTemplate x:Key="BmdGroup" ItemsSource="{Binding Items}">
+        <DockPanel>
+            <icons:MaterialIcon Kind="{Binding Header, Converter={StaticResource BmdDisplay}, ConverterParameter=GroupIcon}"
+                                Width="15" Height="15" Margin="0,0,6,0" Foreground="{DynamicResource Appearance.Muted}"/>
+            <TextBlock Text="{Binding Header, Converter={StaticResource BmdDisplay}, ConverterParameter=Group}"
+                       TextTrimming="CharacterEllipsis" FontWeight="Normal" VerticalAlignment="Center"
+                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+        </DockPanel>
+    </HierarchicalDataTemplate>
+    <DataTemplate x:Key="BmdLabel">
+        <DockPanel>
+            <icons:MaterialIcon Kind="{Binding Converter={StaticResource BmdDisplay}, ConverterParameter=Icon}"
+                                Width="15" Height="15" Margin="0,0,6,0" Foreground="{DynamicResource Appearance.Muted}"/>
+            <TextBlock Name="AppearanceBmdLabel" Text="{Binding Converter={StaticResource BmdDisplay}, ConverterParameter=Node}"
+                       ToolTip="{Binding Converter={StaticResource BmdDisplay}, ConverterParameter=Title}"
+                       TextTrimming="CharacterEllipsis" FontWeight="Normal" VerticalAlignment="Center"/>
+        </DockPanel>
+    </DataTemplate>
+    <HierarchicalDataTemplate x:Key="BmdBranch" ItemsSource="{Binding Children}">
+        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource BmdLabel}"/>
+    </HierarchicalDataTemplate>
+    <DataTemplate x:Key="BmdReadOnly">
+        <ItemsControl Name="AppearanceBmdReadOnly" Focusable="False"
+                      ItemsSource="{Binding DataContext.ComponentDetails, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BmdDisplay}, ConverterParameter=Rows}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Grid Margin="1,3,1,3" MinHeight="22" TextElement.FontWeight="Normal">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="2*"/>
+                            <ColumnDefinition Width="3*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Label}" Foreground="{DynamicResource Appearance.Muted}" TextWrapping="Wrap" Margin="0,3,6,2"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" Margin="0,3,0,2"/>
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </DataTemplate>
+    <ui:VfxDisplay x:Key="VfxDisplay"/>
+    <HierarchicalDataTemplate x:Key="VfxNode" ItemsSource="{Binding Children}">
+        <DockPanel>
+            <icons:MaterialIcon Kind="{Binding Kind, Converter={StaticResource VfxDisplay}, ConverterParameter=Icon}"
+                                Width="15" Height="15" Margin="0,0,6,0" Foreground="{DynamicResource Appearance.Muted}" />
+            <TextBlock Name="AppearanceVfxLabel" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" FontWeight="Normal">
+                <TextBlock.Text>
+                    <MultiBinding Converter="{StaticResource VfxDisplay}">
+                        <Binding Path="Kind"/>
+                        <Binding Path="Label"/>
+                    </MultiBinding>
+                </TextBlock.Text>
+            </TextBlock>
+        </DockPanel>
+    </HierarchicalDataTemplate>
+    <DataTemplate x:Key="VfxTier">
+        <TextBlock Text="{Binding Converter={StaticResource VfxDisplay}, ConverterParameter=Tier}" FontWeight="Normal" />
+    </DataTemplate>
+    <DataTemplate x:Key="VfxDiagnostic">
+        <TextBlock Text="{Binding Converter={StaticResource VfxDisplay}}" Foreground="{DynamicResource Appearance.Warning}"
+                   TextWrapping="Wrap" FontWeight="Normal" />
+    </DataTemplate>
     <ControlTemplate x:Key="VisualTreeItem" TargetType="{x:Type TreeViewItem}">
         <Grid>
             <Grid.RowDefinitions>
@@ -37,9 +159,21 @@
                                       HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
                 </Grid>
             </Border>
+            <Border x:Name="BranchGuide" Grid.Row="1" Background="{DynamicResource Appearance.Divider}"
+                    Width="1" Visibility="Collapsed" SnapsToDevicePixels="True" IsHitTestVisible="False"/>
             <ItemsPresenter x:Name="ItemsHost" Grid.Row="1" Grid.Column="1" Visibility="Collapsed" />
         </Grid>
         <ControlTemplate.Triggers>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="Tag" Value="Rounded" />
+                    <Condition SourceName="AppearanceVisualTreeSelection" Property="IsMouseOver" Value="True" />
+                </MultiTrigger.Conditions>
+                <Setter TargetName="AppearanceVisualTreeSelection" Property="Background" Value="{DynamicResource Appearance.Hover}" />
+            </MultiTrigger>
+            <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=TreeView}}" Value="Csc">
+                <Setter TargetName="BranchGuide" Property="Visibility" Value="Visible"/>
+            </DataTrigger>
             <Trigger Property="HasItems" Value="False">
                 <Setter TargetName="VisualTreeToggle" Property="Visibility" Value="Hidden" />
             </Trigger>
@@ -57,6 +191,11 @@
                 </MultiTrigger.Conditions>
                 <Setter TargetName="AppearanceVisualTreeSelection" Property="Background" Value="{DynamicResource TreeViewItem.Selected.Inactive.Background}" />
             </MultiTrigger>
+            <Trigger Property="Tag" Value="Rounded">
+                <Setter TargetName="SelectionPill" Property="Visibility" Value="Collapsed" />
+                <Setter TargetName="AppearanceVisualTreeSelection" Property="Margin" Value="0,1" />
+                <Setter TargetName="AppearanceVisualTreeSelection" Property="MinHeight" Value="23" />
+            </Trigger>
             <Trigger Property="IsEnabled" Value="False">
                 <Setter TargetName="PART_Header" Property="TextElement.Foreground" Value="{DynamicResource ABrush.Foreground.Disabled}" />
                 <Setter TargetName="SelectionPill" Property="Visibility" Value="Collapsed" />
@@ -80,26 +219,30 @@
                 <Setter TargetName="AppearanceVisualListSelection" Property="Background" Value="{DynamicResource Appearance.Selected}" />
                 <Setter TargetName="AppearanceVisualListSelectionPill" Property="Visibility" Value="Visible" />
             </Trigger>
+            <Trigger Property="Tag" Value="Vfx">
+                <Setter TargetName="AppearanceVisualListSelectionPill" Property="Visibility" Value="Collapsed" />
+            </Trigger>
         </ControlTemplate.Triggers>
     </ControlTemplate>
     <ControlTemplate x:Key="VisualGroup" TargetType="{x:Type GroupBox}">
         <DockPanel>
             <Border x:Name="AppearanceVisualSectionHeader" DockPanel.Dock="Top" Height="28" Padding="12,0"
                     BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Appearance.Divider}">
-                <TextBlock Text="{TemplateBinding Header}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"
+                <TextBlock Text="{TemplateBinding Header}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontWeight="Normal"
                            Foreground="{DynamicResource Appearance.Text}" />
             </Border>
             <ContentPresenter ContentSource="Content" />
         </DockPanel>
+        <ControlTemplate.Triggers>
+            <Trigger Property="Tag" Value="Bmd">
+                <Setter TargetName="AppearanceVisualSectionHeader" Property="Padding" Value="12,0,34,0"/>
+                <Setter TargetName="AppearanceVisualSectionHeader" Property="ToolTip" Value="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}"/>
+            </Trigger>
+        </ControlTemplate.Triggers>
     </ControlTemplate>
     <ControlTemplate x:Key="TextureChannel" TargetType="{x:Type RadioButton}">
-        <Border x:Name="AppearanceChannelFace" MinHeight="74" Background="{DynamicResource Appearance.Surface.Control}" CornerRadius="6">
-            <Grid>
-                <Border x:Name="ChannelPill" Width="3" Height="22" Margin="4,0,0,0" CornerRadius="1.5"
-                        HorizontalAlignment="Left" VerticalAlignment="Center" Visibility="Collapsed"
-                        Background="{DynamicResource Appearance.Focus}" />
-                <ContentPresenter Margin="14,2,4,2" VerticalAlignment="Center" />
-            </Grid>
+        <Border x:Name="AppearanceChannelFace" MinHeight="62" Background="{DynamicResource Appearance.Surface.Control}" CornerRadius="6">
+            <ContentPresenter Margin="12,4,4,4" VerticalAlignment="Center" TextElement.FontWeight="Normal" />
         </Border>
         <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
@@ -107,7 +250,6 @@
             </Trigger>
             <Trigger Property="IsChecked" Value="True">
                 <Setter TargetName="AppearanceChannelFace" Property="Background" Value="{DynamicResource Appearance.Selected}" />
-                <Setter TargetName="ChannelPill" Property="Visibility" Value="Visible" />
             </Trigger>
         </ControlTemplate.Triggers>
     </ControlTemplate>
@@ -131,6 +273,13 @@
         <ScrollViewer x:Name="_tv_scrollviewer_" Focusable="False" Padding="3,2,12,3"
                       Template="{StaticResource VisualScroll}" CanContentScroll="True"
                       HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+            <ItemsPresenter />
+        </ScrollViewer>
+    </ControlTemplate>
+    <ControlTemplate x:Key="FittedTree" TargetType="{x:Type TreeView}">
+        <ScrollViewer x:Name="_tv_scrollviewer_" Focusable="False" Padding="3,2,12,3"
+                      Template="{StaticResource VisualScroll}" CanContentScroll="True"
+                      HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <ItemsPresenter />
         </ScrollViewer>
     </ControlTemplate>

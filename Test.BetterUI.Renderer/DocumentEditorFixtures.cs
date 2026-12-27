@@ -16,6 +16,7 @@ internal sealed partial class EditorFixtures
 {
     private const string TonePath = "audio/wavs/qa/woodland-theme.wav";
     private const string ToneAlternative = "audio/wavs/qa/woodland-variation.wav";
+    internal const string ExplorerSound = "Sound (Data_BNK) - 188896113.wem";
 
     private void AddDocumentFixtures(IPackFileContainer pack)
     {
@@ -69,6 +70,13 @@ internal sealed partial class EditorFixtures
             Instructions = [11, 0, 4, 11, 0, 46, 0, 43, 1, 2, 0, 0, 29, 0x3f400000, 26, 0, 0, 0, 46, 1, 43, 0, 2, 0, 0],
         };
         Add("MusicDat_Editor", "audio/scripts/forest_watch.dat", MusicDatParser.Write(script));
+        Add("MusicDat-Partial", "audio/scripts/partial_decode.dat", MusicDatParser.Write(new MusicDatFile
+        {
+            Version = 1,
+            Functions = [new() { Name = "Update" }, new() { Name = "unused_very_long_function_name_for_testing_truncated_rows", CodeOffset = 1 }],
+            Instructions = [0, 0, 0, uint.MaxValue],
+        }));
+        Add("MusicDat-Zero", "audio/scripts/zero_functions.dat", MusicDatParser.Write(new MusicDatFile { Version = 1 }));
 
         Add("DocumentWave", TonePath, PcmSample(16_000, 12, 164));
         Add("DocumentAlternateWave", ToneAlternative, PcmSample(16_000, 8, 196));
@@ -95,6 +103,7 @@ internal sealed partial class EditorFixtures
             "TextEditor" => "DocumentXml",
             "TextEditor-Twui" => "Twui_Editor",
             "MetaEditor" => "BatchEffects",
+            "MusicDat-Partial" or "MusicDat-Zero" => name,
             _ => info.Id.Value,
         };
         if (editor is IFileEditor reader && _files.TryGetValue(id, out var file))
@@ -125,8 +134,11 @@ internal sealed partial class EditorFixtures
             children.Add(Node("Play action · 1463795120"));
             children.Add(Node("Music switch container · Woodland"));
             children.Add(Node("Music segment · Forest Watch"));
+            children.Add(Node(ExplorerSound));
             list.Add(root);
             Assign(root, "IsExpanded", true);
+            Assign(editor, "SelectedNode", children[^1]!);
+            Assign(Value<object>(editor, "WaveformVisualiserViewModel"), "WaveformVisualiserLabel", ExplorerSound);
             Assign(editor, "SelectedNodeText", """
                 Type          Music Segment
                 Name          Forest Watch

@@ -20,10 +20,15 @@ internal sealed class NativeLayoutSnapshot
     private readonly (FrameworkElement Element, DependencyProperty Property, object Expression)[] _backgroundResources;
     private readonly (Grid Grid, RowDefinition[] Rows, ColumnDefinition[] Columns, (UIElement Child, int Row, int Span, int Column, int ColumnSpan)[] Placement)[] _grids;
     private readonly (ScrollViewer Body, double Opacity, bool HitTest)[] _inspectors;
+    private readonly (GameWorld.Core.Components.BaseComponent Component, bool Visible)[] _overlays;
 
     public NativeLayoutSnapshot(Window main)
     {
         _cache = Cache(main);
+        _overlays = CaptureSurface.Elements(_cache).OfType<GameWorld.Core.WpfWindow.WpfGame>()
+            .SelectMany(game => game.Components.OfType<GameWorld.Core.Components.BaseComponent>())
+            .Where(component => component.GetType().Name is "ViewportGizmo" or "FpsComponent" or "SceneInformationComponent")
+            .Select(component => (component, component.Visible)).ToArray();
         _cacheClip = _cache.ReadLocalValue(UIElement.ClipProperty);
         _tabStyle = ((TabControl)main.FindName("EditorsTabControl")).ItemContainerStyle;
         var native = CaptureSurface.Elements(_cache).OfType<UserControl>()
@@ -64,6 +69,10 @@ internal sealed class NativeLayoutSnapshot
     public string[] Check(Window main)
     {
         var issues = new List<string>();
+        if (_overlays.Any(item => item.Component.Visible != item.Visible) ||
+            CaptureSurface.Elements(_cache).OfType<GameWorld.Core.WpfWindow.WpfGame>()
+                .Any(game => game.Components.Any(component => component.GetType().Name == "KitbashHud")))
+            issues.Add("The native Kitbash viewport overlays were not restored.");
         if (!ReferenceEquals(_cacheClip, _cache.ReadLocalValue(UIElement.ClipProperty)))
             issues.Add("The plugin clip survived on the native editor cache.");
         if (!ReferenceEquals(Cache(main), _cache))
@@ -74,7 +83,7 @@ internal sealed class NativeLayoutSnapshot
             node.Name.StartsWith("AppearanceKitbash", StringComparison.Ordinal) || node.Name.StartsWith("AppearanceSplitter", StringComparison.Ordinal) ||
             node.Name.StartsWith("AppearanceEditorHost", StringComparison.Ordinal) ||
             node.Name.StartsWith("AppearanceAnimation", StringComparison.Ordinal) ||
-            node.Name is "AppearanceWorkspaceAccentFrame" or "AppearanceEmptyWorkspaceCard"))
+            node.Name is "AppearanceWorkspaceCard" or "AppearanceWorkspaceSurfaceBounds"))
             issues.Add("An appearance inspector visual remains after restoring native layout.");
         issues.AddRange(_panels.Where(entry => !entry.Children.SequenceEqual(entry.Panel.Children.Cast<UIElement>()))
             .Select(entry => $"Native children changed for {entry.Panel.GetType().Name}.{entry.Panel.Name}."));

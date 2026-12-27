@@ -110,22 +110,22 @@ internal sealed class KitbashStyles(ThemeStyles theme, Action requestScan)
         {
             if (root.Content is not Grid { ColumnDefinitions.Count: 3, RowDefinitions.Count: 5 } grid ||
                 grid.Children.OfType<UserControl>().SingleOrDefault(view => view.GetType().Name == "SceneExplorerView")
-                    is not { Content: DockPanel outliner } ||
+                    is not { Content: DockPanel outliner } explorer ||
                 outliner.Children.OfType<TreeView>().SingleOrDefault() is not { } tree ||
                 grid.Children.OfType<UserControl>().SingleOrDefault(view => view.GetType().Name == "SceneItemEditorView")
                     is not { Content: ScrollViewer { Content: ContentControl node } scroll } nodeEditor)
                 throw new InvalidOperationException("The native Kitbash pane layout has changed.");
 
-            _frame.Set(grid.ColumnDefinitions[2], ColumnDefinition.MinWidthProperty, 268d);
+            _frame.Set(grid.ColumnDefinitions[2], ColumnDefinition.MinWidthProperty, 268d + KitbashViewportLayout.Inset);
             _frame.Set(grid.RowDefinitions[2], RowDefinition.HeightProperty, new GridLength(0.32, GridUnitType.Star));
             _frame.Set(grid.RowDefinitions[4], RowDefinition.HeightProperty, new GridLength(0.68, GridUnitType.Star));
             _frame.Resource(outliner, Panel.BackgroundProperty, "Appearance.Surface.Panel");
-            AddSidebarCard(grid);
+            new KitbashViewportLayout(theme, _frame, requestScan).Attach(grid, explorer, nodeEditor, node);
             _tree = tree;
             SetupOutliner(outliner, tree);
 
             _frame.Resource(scroll, Control.BackgroundProperty, "Appearance.Surface.Panel");
-            _frame.Set(node, FrameworkElement.MarginProperty, new Thickness(12));
+            _frame.Set(node, FrameworkElement.MarginProperty, new Thickness(7, 12, 7, 12));
             _frame.Set(scroll, ScrollViewer.VerticalScrollBarVisibilityProperty, ScrollBarVisibility.Auto);
             _frame.Set(scroll, ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Disabled);
             var tabs = new KitbashInspectorTabs(theme, nodeEditor, _frame);
@@ -146,38 +146,30 @@ internal sealed class KitbashStyles(ThemeStyles theme, Action requestScan)
                 error => logger.Here().Error(error, "Could not adapt the selected Kitbash node"));
             _transition.Attach();
 
-            SetupToolBands(grid);
             requestScan();
-        }
-
-        private void AddSidebarCard(Grid grid)
-        {
-            var surface = new Border { Name = "AppearanceKitbashSidebarSurface", CornerRadius = new CornerRadius(8), IsHitTestVisible = false };
-            surface.SetResourceReference(Border.BackgroundProperty, "Appearance.Surface.Panel");
-            Grid.SetColumn(surface, 2);
-            Grid.SetRowSpan(surface, 5);
-            _frame.Add(grid, surface, 0);
-
-            var card = new Border
-            {
-                Name = "AppearanceKitbashSidebarCard", CornerRadius = new CornerRadius(8),
-                BorderThickness = new Thickness(1), IsHitTestVisible = false, SnapsToDevicePixels = true,
-            };
-            card.SetResourceReference(Border.BorderBrushProperty, "Appearance.Border");
-            Grid.SetColumn(card, 2);
-            Grid.SetRowSpan(card, 5);
-            Panel.SetZIndex(card, 1);
-            _frame.Add(grid, card, grid.Children.Count);
-            new SplitterEdge(grid, card, left: true, _frame).Splitter =
-                grid.Children.OfType<GridSplitter>().First(split => Grid.GetColumn(split) == 1);
         }
 
         private void SetupOutliner(DockPanel outliner, TreeView tree)
         {
+            // The shared menu lives in a separate popup. Resolve AE's command collection
+            // from this tree, even while the popup has no UserControl ancestor.
+            if (tree.Resources["NodeContextMenu"] is ContextMenu menu &&
+                BindingOperations.GetBinding(menu, ItemsControl.ItemsSourceProperty) is
+                    { Path.Path: "DataContext.ContextMenu.Items", RelativeSource.Mode: RelativeSourceMode.FindAncestor } original)
+            {
+                var commands = new Binding(original.Path.Path) { Source = tree, Mode = BindingMode.OneWay };
+                _frame.OnRestore(() =>
+                {
+                    if (ReferenceEquals(BindingOperations.GetBinding(menu, ItemsControl.ItemsSourceProperty), commands))
+                        menu.SetBinding(ItemsControl.ItemsSourceProperty, original);
+                });
+                menu.SetBinding(ItemsControl.ItemsSourceProperty, commands);
+            }
+            _frame.CompactNodeMenu(tree, theme.NodeMenuHeader);
             var title = new TextBlock
             {
                 Text = Loc("Outliner"), VerticalAlignment = VerticalAlignment.Center,
-                FontWeight = FontWeights.SemiBold,
+                FontWeight = FontWeights.Normal,
             };
             title.SetResourceReference(TextBlock.ForegroundProperty, "Appearance.Text");
             var head = new Border
@@ -197,63 +189,6 @@ internal sealed class KitbashStyles(ThemeStyles theme, Action requestScan)
             _frame.Set(tree, ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Disabled);
         }
 
-        private void SetupToolBands(Grid grid)
-        {
-            var menuView = grid.Children.OfType<UserControl>().SingleOrDefault(view => view.GetType().Name == "MenuBarView");
-            if (menuView?.Content is DockPanel menu && menu.Children.OfType<ToolBarTray>().SingleOrDefault() is { } top)
-            {
-                _frame.Set(menu, DockPanel.LastChildFillProperty, false);
-                _frame.Resource(menu, Panel.BackgroundProperty, "Appearance.Surface.Panel");
-                if (menu.Children.OfType<Menu>().SingleOrDefault() is { } items)
-                {
-                    _frame.Set(items, FrameworkElement.MinHeightProperty, 0d);
-                    _frame.Set(items, FrameworkElement.HeightProperty, 24d);
-                    _frame.Set(items, FrameworkElement.MarginProperty, new Thickness(4, 0, 0, 0));
-                    _frame.Set(items, Control.PaddingProperty, new Thickness(0));
-                }
-                PatchBand(top, vertical: false);
-                var line = Rule();
-                line.Height = 1;
-                DockPanel.SetDock(line, Dock.Top);
-                _frame.Add(menu, line, menu.Children.Count);
-            }
-
-            if (grid.Children.OfType<Grid>().FirstOrDefault(pane => pane.Children.OfType<ToolBarTray>().Any()) is not { } viewport)
-                return;
-            _frame.Set(viewport.ColumnDefinitions[0], ColumnDefinition.WidthProperty, new GridLength(39));
-            PatchBand(viewport.Children.OfType<ToolBarTray>().Single(), vertical: true);
-            var sideRule = Rule();
-            sideRule.Width = 1;
-            sideRule.HorizontalAlignment = HorizontalAlignment.Right;
-            _frame.Add(viewport, sideRule, viewport.Children.Count);
-
-            if (viewport.Children.OfType<UserControl>().FirstOrDefault(view =>
-                view.GetType().FullName == "Editors.KitbasherEditor.Core.Animation.AnimationPlayerView") is { } player)
-                new KitbashAnimationPlayer(theme, _frame).Attach(player);
-        }
-
-        private static Border Rule()
-        {
-            var line = new Border { Name = "AppearanceKitbashToolRule", IsHitTestVisible = false, SnapsToDevicePixels = true };
-            line.SetResourceReference(Border.BackgroundProperty, "Appearance.Divider");
-            return line;
-        }
-
-        private void PatchBand(ToolBarTray tray, bool vertical)
-        {
-            _frame.Set(tray, ToolBarTray.IsLockedProperty, true);
-            _frame.Resource(tray, ToolBarTray.BackgroundProperty, "Appearance.Surface.Panel");
-            foreach (var band in tray.ToolBars)
-            {
-                _frame.Set(band, Control.TemplateProperty, theme.KitbashTemplate("ToolBand"));
-                _frame.Set(band, Control.BackgroundProperty, Brushes.Transparent);
-                _frame.Set(band, Control.BorderThicknessProperty, new Thickness(0));
-                _frame.Set(band, Control.PaddingProperty, vertical ? new Thickness(4, 5, 4, 0) : new Thickness(6, 2, 4, 2));
-                if (!vertical)
-                    _frame.Set(band, FrameworkElement.MinHeightProperty, 32d);
-            }
-        }
-
         public void Refresh()
         {
             foreach (var element in EditorSurfaceStyles.Descendants(root).ToArray())
@@ -262,9 +197,9 @@ internal sealed class KitbashStyles(ThemeStyles theme, Action requestScan)
                     item.GetType().FullName is "Editors.KitbasherEditor.Core.MenuSystem.MenuBarButton" or
                         "Editors.KitbasherEditor.Core.MenuSystem.MenuBarGroupButton" && _decorated.Add(button))
                     PatchButton(button, image, item);
-                else if (element is Separator separator && Ancestor<ToolBar>(separator) is { } band &&
+                else if (element is Separator separator && Ancestor<ToolBar>(separator) != null &&
                     _decorated.Add(separator))
-                    PatchToolSeparator(separator, band.Orientation == Orientation.Vertical);
+                    _realized.Collapse(separator);
                 else if (element is StackPanel row && row.Children is [OptionalRadioButton radio, Image _, Image typeIcon, TextBlock name] &&
                     _tree != null && IsWithin(row, _tree) && _decorated.Add(row))
                     PatchTreeRow(row, radio, typeIcon, name);
@@ -297,13 +232,6 @@ internal sealed class KitbashStyles(ThemeStyles theme, Action requestScan)
                 _realized.Set(image, FrameworkElement.HeightProperty, 17d);
                 _realized.Set(image, UIElement.OpacityProperty, 1d);
             }
-        }
-
-        private void PatchToolSeparator(Separator separator, bool vertical)
-        {
-            _realized.Set(separator, FrameworkElement.LayoutTransformProperty, Transform.Identity);
-            _realized.Set(separator, FrameworkElement.MarginProperty, vertical ? new Thickness(0, 4, 0, 6) : new Thickness(5, 0, 5, 0));
-            _realized.Set(separator, Control.TemplateProperty, theme.KitbashTemplate(vertical ? "ToolbarHorizontalRule" : "ToolbarVerticalRule"));
         }
 
         private void PatchTreeRow(StackPanel row, OptionalRadioButton radio, Image typeIcon, TextBlock name)

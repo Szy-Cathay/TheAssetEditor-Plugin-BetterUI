@@ -27,7 +27,7 @@ internal sealed class AnimationEditorPlayer(ThemeStyles theme, LayoutEdits edits
 
         edits.Set(root.RowDefinitions[0], RowDefinition.HeightProperty, GridLength.Auto);
         edits.Set(root.RowDefinitions[1], RowDefinition.HeightProperty, GridLength.Auto);
-        edits.Set(toggle, Control.TemplateProperty, theme.KitbashTemplate("AnimationBar"));
+        edits.Set(toggle, Control.TemplateProperty, theme.KitbashTemplate("KitbashAnimationBar"));
         edits.Set(toggle, ContentControl.ContentProperty, KitbashStyles.Loc("Animation"));
         edits.Set(toggle, FrameworkElement.MarginProperty, new Thickness(0));
         edits.Set(toggle, FrameworkElement.NameProperty, "AppearanceEditorHostAnimationBar");

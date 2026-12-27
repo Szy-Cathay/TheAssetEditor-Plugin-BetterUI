@@ -128,9 +128,16 @@ internal sealed class CodeEditorStyles
         public void Transform(ITextRunConstructionContext context, IList<VisualLineElement> elements)
         {
             var normal = editor.Foreground as SolidColorBrush;
+            var document = TextEditorPresentation.IsStyled(editor);
+            var xml = document && editor.SyntaxHighlighting?.Name == "XML";
             foreach (var element in elements)
-                if (element.TextRunProperties.ForegroundBrush is SolidColorBrush { Color: var color } && color != normal?.Color)
-                    element.TextRunProperties.SetForegroundBrush(Palette.MapSyntax(color));
+            {
+                var run = element.TextRunProperties;
+                if (document && run.Typeface is { } face && face.Weight != FontWeights.Normal)
+                    run.SetTypeface(new Typeface(face.FontFamily, face.Style, FontWeights.Normal, face.Stretch));
+                if (run.ForegroundBrush is SolidColorBrush { Color: var color } && color != normal?.Color)
+                    run.SetForegroundBrush(xml ? Palette.MapXml(color) : Palette.MapSyntax(color));
+            }
         }
     }
 }

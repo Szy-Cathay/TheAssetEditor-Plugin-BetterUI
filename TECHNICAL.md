@@ -1,6 +1,6 @@
 # BetterUI 技术手册
 
-BetterUI `1.0.1` 是 AssetEditor 的外部 WPF 插件，ID 为 `better-ui`，入口程序集为 `BetterUI.dll`，采用 MIT 许可证。 [源码仓库](https://github.com/Szy-Cathay/TheAssetEditor-Plugin-BetterUI) · [LICENSE](LICENSE) · [AssetEditor 插件列表](https://theasseteditorgroup.github.io/TheAssetEditor-Plugins/)
+BetterUI `1.0.2` 是 AssetEditor 的外部 WPF 插件，ID 为 `better-ui`，入口程序集为 `BetterUI.dll`，采用 MIT 许可证。 [源码仓库](https://github.com/Szy-Cathay/TheAssetEditor-Plugin-BetterUI) · [LICENSE](LICENSE) · [AssetEditor 插件列表](https://theasseteditorgroup.github.io/TheAssetEditor-Plugins/)
 
 > 宿主基线为 `TheAssetEditor/` 子模块提交 `c4e82b8c1e552ff5e7cadd789fe5c1e48e2cbfbd`，工程版本 `0.80.0`，目标 `net10.0-windows`。官方 Windows 包 `AssetEditor_080.rar` 中的 `AssetEditor.exe` 文件版本为 `0.80.0.0`，产品版本的提交后缀与子模块一致。 [宿主源码](https://github.com/donkeyProgramming/TheAssetEditor/tree/c4e82b8c1e552ff5e7cadd789fe5c1e48e2cbfbd) · [官方 v0.80 发布](https://github.com/donkeyProgramming/TheAssetEditor/releases/tag/v0.80)
 
@@ -16,8 +16,8 @@ BetterUI 是 ID 为 `better-ui` 的外部 WPF 插件。它在当前 WPF 进程�
 
 | 层级或标记 | Dark | Light | 用途 |
 | --- | --- | --- | --- |
-| `Surface.Canvas` | `#141416` | `#EAEAEC` | 工作台背景、未占用画布及原生窗口背景映射 |
-| `Surface.Panel` | `#1B1B1D` | `#F2F2F4` | 工作区、侧面板、标题栏与状态栏 |
+| `Surface.Canvas` | `#141416` | `#EAEAEC` | 主窗口标题栏、文件树和状态栏共用的底色、未占用画布及原生窗口背景映射 |
+| `Surface.Panel` | `#1B1B1D` | `#F2F2F4` | 工作区、编辑器侧面板与独立窗口标题栏 |
 | `Surface.Card` | `#202023` | `#F8F8FA` | 分类卡片、对话框表单和嵌套工作面 |
 | `Surface.Control` | `#242428` | `#FAFAFB` | 输入、工具按钮与列表面 |
 | `Surface.Flyout` | `#2B2B30` | `#FFFFFF` | ComboBox、菜单和提示弹层 |
@@ -42,28 +42,30 @@ BetterUI 是 ID 为 `better-ui` 的外部 WPF 插件。它在当前 WPF 进程�
 | `Comfortable` | 26 | 24 | 26 | 9／4 | 6／4 | 11 |
 
 - 正文为 `12 × FontScale / 100` DIP，标题标记在此基础上加 2 DIP。缩放范围 90%–125%，以 5% 为步长。字体回退顺序为 Segoe UI Variable Text、Segoe UI、Microsoft YaHei UI。窄 3D 检查器在舒适档压住控件密度，防止常用操作被挤出。
-- VS Insiders 风格的活动页签通过 `WorkspaceAccentRule` 接入工作区连续的 1 DIP 强调框。卡片常用 8 DIP 圆角，贴着标签接缝的角可以归零。外框仅在当前视图规定的主面绘制，活动标签与边框之间用顶部缺口或短连接线衔接。空工作区使用中性圆角框。
+- 工作区标签和内容共用一张 8 DIP 圆角卡片，空工作区也保留同一圈 1 DIP 中性细边。标签间距为 2 DIP，悬停和选中时使用相同的圆角底色，悬停文字用 `Muted`，选中文字用 `Text`。关闭按钮和未保存圆点沿用原有行为。
 - `GutterSplitter` 是 7 DIP 的透明命中带。原生拖动继续改变 Grid 行列尺寸，视觉反馈绘制在相邻卡片边缘。悬停厚度 1.25 DIP，拖动厚度 1.5 DIP。四个方向共享同一坐标模型。`PaneSplitter` 处理其余分隔线。固定槽滚动条在相关树、表单与卡片中保留列宽。
 - 键盘 Tab、方向键和系统导航取得焦点时显示 `AppearanceKeyboardFocusVisual` 装饰器。鼠标、触笔和触摸压下时隐藏该环，悬停与按下反馈使用底色或图标。验证描边、场景选中条与键盘焦点环各自独立。
 - `CheckChrome` 用 16×16 DIP、4 DIP 圆角、1 DIP 边线的指示器。矢量勾笔画宽 1.7 DIP，三态显示横杠。`RadioChrome` 外环 16×16 DIP，选中点 6×6 DIP。默认内联图标到内容留 5 DIP，空内容去掉此距。标签位于独立 Grid 栏位的适配布局按局部规则留 6 DIP。禁用组淡化至 0.55。
 - 可编辑 ComboBox 采用 `EditableComboChrome`，保留 `PART_EditableTextBox` 和实际下拉 `PART_Popup`。内边距为下拉按钮列保留空间，使文字与箭头区域分开。`ComboItemChrome` 以圆角底色区分悬停与选中，选中项有 3 DIP 竖条。只读、校验、列表过滤和键鼠导航仍由宿主参与。
-- 顶级菜单与扁平工具栏共享 `ToolbarMenuHeader`。音频编辑器菜单栏高 32 DIP，下接 1 DIP 分隔线。`CompactMenuItem` 行圆角 4 DIP，内边距横 8／纵 3 DIP。图标槽只在有图标或选中标记时占宽，标记占 14 DIP，快捷键和子菜单箭头按共享列对齐。禁用项背景透明，行内容不透明度 0.48。BMD／CSC 的工具栏本地样式通过事务显式接入同一行模板。
+- 顶级菜单与扁平工具栏共享 `ToolbarMenuHeader`。菜单项间距由模板控制。主菜单的「工具」下拉保留分组，其他菜单收起多余的分隔项。`CompactMenuItem` 行圆角 4 DIP，内边距横 8／纵 3 DIP。图标槽只在有图标或选中标记时占宽，标记占 14 DIP，快捷键和子菜单箭头按共享列对齐。禁用项背景透明，行内容不透明度 0.48。BMD／CSC 的工具栏本地样式通过事务显式接入同一行模板。
 
 ### 已适配工作区
 
+各编辑器右侧的场景大纲、属性分组、折叠标题和字段名使用常规字重。选中标签仅改变底色和文字颜色。BMD 和 CSC 先按宿主原有的粗体标记识别分组，再调整标题字重。按钮、警告和网格统计数值保留原有强调。
+
 | 区域／入口 | 布局与工具 | 原生工作流与范围 |
 | --- | --- | --- |
-| MainWindow | 32 DIP 自绘标题栏、24 DIP 状态栏，带卡片边界的 Pack 文件浏览区与活动标签工作区。 | `PART_ItemsHolder` 缓存、拖放／切换／中键关闭、菜单和快捷键、窗口按钮、Pack 状态文字和原命令。 |
-| Kitbasher | 左侧视口与右侧独立检查器，7 DIP 分隔槽，单色工具带、场景大纲、网格／材质／动画及按数据可用的权重页、26 DIP 折叠动画栏。 | 场景树多选与事件订阅、材质实时绑定、引用节点、长路径编辑与清除、浏览、回放命令、拖动时间线。 |
-| Batch 1 共用 `EditorHostView` | 保留场景、侧面与动画控制三块原布局，按当前具体 `EditorView` 适配；统一页头、列表、表单和滚动。 | 共用原 `SceneObjectView`、视图模型、原生图形宿主、播放命令和时间线实例。 |
-| Super View | 场景与工作页分开，META 选中条、108 DIP 可换行字段标签、响应式 X/Y/Z 输入。 | META 原属性类型、警示绑定及查看／编辑路径，复用宿主解析和效果实现。 |
+| MainWindow | 32 DIP 自绘标题栏、24 DIP 状态栏与左侧 Pack 文件树均使用透明背景。文件树保留 16 DIP 缩进和 2 DIP 行间距，选中底色在失焦时保留。 | `PART_ItemsHolder` 缓存、拖放／切换／中键关闭、菜单和快捷键、窗口按钮、Pack 状态及原命令。 |
+| Kitbasher | 菜单下的圆角视窗铺满整个编辑区。两组横向工具和右侧大纲上沿对齐。没有节点属性时只保留大纲。底部动画浮条向上展开，左下统计和右下 XYZ 轴随之上移。 | 保留 7 DIP 宽度调整区、属性区展开时的分隔条、场景树多选与事件订阅、材质绑定、引用节点、动画回放及时间线。 |
+| Batch 1 共用 `EditorHostView` | 顶部菜单下方是完整圆角场景，右侧工作面板和底部动画浮条可分别收起。展开动画时，统计和坐标轴随浮条上移。 | 共用原 `SceneObjectView`、视图模型、图形宿主、播放命令和时间线实例，保留侧栏宽度调节。 |
+| Super View | 左上角独立变换工具栏，右侧保留场景与工作页、META 选中条、108 DIP 可换行字段标签和响应式 X/Y/Z 输入。 | META 原属性类型、警示绑定及查看／编辑路径，复用宿主解析和效果实现。 |
 | 关键帧编辑器 | 帧号与保存固定可见，帧参数使用侧栏表单。 | 时间线、当前帧选择、路径及保存命令。 |
 | 骑乘动画编辑器 | 骑手和坐骑相关表单、重置与预览按钮统一节奏。 | 骑手／坐骑资源筛选、附加骨骼、预览和重置。 |
 | 动画迁移工具 | 主任务页和场景标签，与原选取和输出操作相邻。 | 源／目标骨骼、映射按钮和迁移命令，保留独立 `BoneMappingWindow`。 |
 | 骨骼编辑器 | 一页内显示骨骼树、向量输入和骨骼设置，固定滚动槽和常用按钮。 | 折叠前后卡片宽度，选中骨骼、变换绑定及设置。 |
-| BMD 编辑器 | 场景与右侧检查器独立圆角卡，透明工具带，左侧 39 DIP 工具轨。 | 打开、保存、编辑、撤销／重做、添加和相机等原操作，工具轨和分隔槽不缩放原视口内容。 |
-| CSC 编辑器 | 顶部工具带、左侧 39 DIP 操控及相机工具轨，视口、侧栏、时间线之间保留双分隔槽。 | 原相机 `242×258` 舷窗、圆形裁剪与悬浮位置，曲线 TimeBar、Click 撤销／重做及命令启用绑定。 |
-| VFX 编辑器 | 画布、检查器、曲线与时间线分卡；顶部单色文件操作与画质选项并排。 | 粒子预览、CurveEditor 原两行结构、画质绑定与快捷键。 |
+| BMD 编辑器 | 顶部工具、左侧工具轨、右侧场景树与属性、底部状态均可独立收起。 | 保留打开、保存、编辑、撤销／重做、添加和相机等原操作。收放浮窗时视口大小不变。 |
+| CSC 编辑器 | 左上工具带和左侧工具轨、右侧场景树与属性、下方可调高度的时间线分别悬浮在场景内。 | 保留原相机 `242×258` 舷窗及圆形裁剪、曲线 TimeBar、Click 撤销／重做及命令启用绑定。 |
+| VFX 编辑器 | 文件操作与画质选项在左上方，特效树和属性曲线分列两侧，播放和预览操作位于底部。空场景隐藏无内容的面板。 | 粒子预览、CurveEditor 原两行结构、画质绑定与快捷键。 |
 | 贴图预览 | 贴图画布与五通道缩略图及信息分卡，顶部为扁平浏览工具。 | 通道切换、透明显示、缩放及贴图详情窗口，普通文件打开路径可在已启用状态下立即应用。 |
 | TWUI | 画布、层级与编辑部分适配成独立可读区域。 | 原 TWUI 文档、层级和画布操作。入口在宿主的调试配置注册，Release 渲染器可单独包含该类型用于诊断。 |
 | 文本编辑器 | 文档卡、单色 Open／Save 工具带、紧凑的语法选择下拉。 | XML、TWUI、VariantMesh、Anim 等复用同一视图；AvalonEdit 原语法、撤销、搜索和折叠；支持主窗、嵌入和独立窗口。 |
@@ -80,15 +82,15 @@ BetterUI 是 ID 为 `better-ui` 的外部 WPF 插件。它在当前 WPF 进程�
 
 | 窗口 | 布局与原操作 |
 | --- | --- |
-| `SettingsWindow` | 按宿主原有顺序显示设置标签，「常规」中的每个分组单独成卡。保留插件列表、详情、保存和关闭行为。v0.81 的「恢复默认设置」仍由宿主处理。 |
+| `SettingsWindow` | 各页使用常规字重，标签栏不画底线。常规、Pack 文件、视口和存储按内容分组，标签、分组与底部操作区间隔 12 DIP。所有标签页沿用「常规」打开时的窗口尺寸，短页保留空白，长页在内容区滚动。保存与恢复默认设置等宽等高，切页时位置不变，沿用宿主的点击行为。 |
 | `SaveDialogWindow` | 14 DIP 客户区留白，路径、格式与 LOD 配置分组；LOD 表与勾选对齐，保留浏览、保存和取消。 |
 | `ImportWindow` | 统一字段、圆角 `FieldSection` 展开区和右侧导入按钮，保留被选文件、导入器配置和原执行命令。 |
 | `ExportWindow` | 系统路径、导出器、选项卡和右侧导出按钮，保留路径浏览与原命令。 |
 | `MeshFitterWindow` | 双骨骼树卡、28 DIP 标题、分隔线、搜索与已使用骨骼筛选，保留适配确认。 |
 | `ReRiggingWindow` | 与网格适配共用 `BoneMappingView` 布局并沿用原重绑提交。 |
 | AnimationReTarget 的 `BoneMappingWindow` | 使用同一骨骼树适配，保留动画迁移的独立确认和应用回调。 |
-| `PackFileBrowserWindow` | 圆角 Pack 树、搜索及确认，保留筛选、选择与双击。 |
-| `SavePackFileWindow` | Pack 树卡、文件名及保存动作，保留路径组合和原结果。 |
+| `PackFileBrowserWindow` | 和主窗口共用 `PackTreeLayout`、层级线、文件图标和搜索框，省略重复标题和外卡片。保留筛选、选择与双击。 |
+| `SavePackFileWindow` | 复用同一文件树，保留简化的右键菜单及原文件名绑定。保存按钮使用常规字重，并与输入框对齐。 |
 | `NewPackFileWindow` | 对齐原输入和动作区，保留新建与取消。 |
 | `TextInputWindow` | 约束宽度、保留原输入内容，两个按钮各据一侧，沿用确认和取消结果。离屏用例检查输入框、主题按钮与布局恢复。 |
 | `SelectionListWindow` | 圆角列表、全选／取消全选与水印过滤，保留列表选择、确认和绑定。 |
@@ -96,6 +98,10 @@ BetterUI 是 ID 为 `better-ui` 的外部 WPF 插件。它在当前 WPF 进程�
 | `PinToolWindow` | 列表与现有固定动作按通用窗口样式布局，保留选择和原按钮。 |
 | `RenderSettingsWindow` | 渲染表单使用主题字段面和统一间距。颜色控件留在原容器，参数通过原绑定即时应用。 |
 | `NewMetaDataEntryWindow` | 条目类型列表使用圆角列表和统一选择样式；宿主用双击提交类型。 |
+| 战役动画集的打开、生成、添加状态和另存为 | 统一列表筛选、文件名、路径和空列表提示。保留状态值、生成选项与校验。 |
+| 动画重定向保存、Kitbash 顶点调试 | 区分保存当前动画和批量处理。顶点表使用主题色、固定编号列和数据计数。 |
+| 报告、异常、长任务和更新 | 区分报告级别、折叠异常详情、显示任务进度，保留复制、取消及更新命令。 |
+| 音频项目相关对话框 | 统一路径、Wwise 配置和主操作，显示音效库计数及空列表提示。 |
 
 ## 技术路线
 
@@ -103,7 +109,7 @@ BetterUI 是 ID 为 `better-ui` 的外部 WPF 插件。它在当前 WPF 进程�
 
 程序集特性 `[AssetEditorPlugin(typeof(AppearancePlugin))]` 指向宿主 `AssetEditorPlugin` 子类。`ConfigureServices` 注册 `AppearanceTheme` 单例。`Register` 调用 `AddSettings<AppearanceSettings, AppearanceSettingsPage>()` 和 `AddStartupTask<AppearanceStartupTask>()`。BetterUI 的唯一设置入口为 **设置 → 插件设置 → BetterUI**。启动任务从宿主 DI 取设置并调用 `Apply`。清单、插件和设置键沿用 `better-ui`。
 
-宿主通过 `ApplicationSettingsService` 管理 `ApplicationSettings.json` 的 `Plugins.better-ui`。schema 版本为 1，包含 `Enabled`、`Preset`、`Accent`、`Density` 和 `FontScale`。枚举按名称序列化，`Normalized()` 限制参数。`JsonExtensionData` 保留额外字段，识别到更高版本的 schema 时禁用编辑。
+宿主通过 `ApplicationSettingsService` 管理 `ApplicationSettings.json` 的 `Plugins.better-ui`。schema 版本为 1，包含 `Enabled`、`Preset`、`Accent`、`Density` 和 `FontScale`。`HiddenKitbashPanels` 记录 Kitbash 收起的面板，`HiddenViewportPanels` 按编辑器保存其他视窗的收起状态。枚举按名称序列化，`Normalized()` 限制参数。`JsonExtensionData` 保留额外字段，识别到更高版本的 schema 时禁用编辑。
 
 宿主把独立的设置副本绑定给 `AppearanceSettingsPage`。该页仅给内部容器设置视图模型。外观更改立即应用到真实界面，成功后才更新副本。「一键恢复 AE 原生界面」将 `Enabled` 设为 `false`，同样要点宿主的「保存」才会保留。切换标签或模板触发的 `Unloaded` 不撤销更改。
 
@@ -139,9 +145,9 @@ v0.80 和 v0.81 的保存按钮先在 `Click` 中关闭窗口，再执行 `SaveC
 
 `WindowChromeStyles` 在启用时枚举 `Application.Windows`，对未来 Window 使用宿主级 Loaded／Unloaded 跟踪。独立 `TextEditorView` 可在窗口布局更新时发现。窗口级 `LayoutEdits` 管理客户区、活动焦点样式、标题栏及 `StandaloneDialogStyles` 的改动。BetterUI 设置页使用局部配色，停用后仍可在原位置重新启用。
 
-### 工作区描边和分隔槽数学
+### 工作区卡片与分隔槽
 
-`WorkspaceAccentRule` 根据工作区内的坐标使用 `round(DIP × dpiScale) / dpiScale` 对齐边界。Kitbasher 与 Batch 1 的规则向右收在共享侧栏分隔槽边缘，以主面的宽度为右边界。Batch 2 和 Batch 3A 可公布各自的 `Surface`、`RightGutter`、`BottomGutter`，框以主卡的实际 `TranslatePoint` 和 `ActualWidth/Height` 计算，零尺寸时等待后续布局。`PART_ItemsHolder` 的合并裁剪用 `Nonzero` 并集保留圆角主面、侧面、分隔槽与标签接缝。实际描边的 `GeometryGroup` 用 `EvenOdd`，在主面矩形顶部减去与活动 `WorkspaceTabFace` 重合的 1 DIP 高矩形（保留页签两侧各 1 DIP）。单独的 `AppearanceWorkspaceTabConnector` 处理页签与主面没有水平交集时的衔接。
+`AppearanceWorkspaceCard` 在原生 Grid 内同时覆盖标签行和内容行，切换文件时外框位置保持不变。`WorkspaceSurfaceLayout` 只负责内容裁剪和分隔槽反馈。`PART_ItemsHolder` 保留原生缓存，用 `Nonzero` 合并圆角主面、侧面和分隔槽。Kitbasher 和 Batch 1 的场景均使用完整宽度。浮窗的分隔条只跟随相应面板。Batch 2 和 Batch 3A 提供 `Surface`、`RightGutter`、`BottomGutter`，按 `round(DIP × dpiScale) / dpiScale` 对齐边界。`AppearanceWorkspaceSurfaceBounds` 为分隔槽提供位置和尺寸，不绘制边框。
 
 `SplitterEdge.Highlight` 在归一化坐标 `(inward, along)` 上构造闭合曲面。`inward = 0` 为外边，`along ∈ [0,L]` 沿边。前缘取 `across = inward`，后缘取 `across = width - inward`，竖边投影到 `(across, along)`，横边投影到 `(along, across)`。前缘与横向标志异或时外弧逆时针，其余顺时针，内弧沿反方向回接。完整圆角的起段从顶点 `(r,0)` 到切点 `(0,r)`，外弧半径 `(r,r)`，内弧与外弧共享圆心和端部顶点，截面厚度在切点为 `t`，在顶点为 0。横边内椭圆在 WPF x/y 轴取 `(r,r-t)`，竖边取 `(r-t,r)`；终段镜像到 `L`。直边从切点接到另一角切点，内边连接 `(t,rStart)` 与 `(t,L-rEnd)`。一个冻结的 `StreamGeometry` 一次填充，圆弧和直边切口共用同一条路径。
 
@@ -197,6 +203,8 @@ v0.80 和 v0.81 的保存按钮先在 `Click` 中关闭窗口，再执行 `SaveC
 | `TexturePathPlaceholder.cs` | 解析材质输入的可读占位显示，同时避免代写原路径绑定。 |
 | `ControlTemplates.xaml` | 基础按钮、切换、输入、校验、水印、菜单容器、滚动或焦点模板。包括 `CheckChrome`、`RadioChrome`、`EditableComboChrome`、`ComboItemChrome`、`AnimationFilterChrome` 和 `AppearanceKeyboardFocusVisual`。 |
 | `WorkspaceTemplates.xaml` | `WorkspaceTab`、窗口按钮、Pack 搜索与状态栏、`GutterSplitter` 及 `PaneSplitter`。 |
+| `PackTreeTemplates.xaml`、`PackTreeElements.cs` | 主窗口根节点按来源显示图标。游戏资源（`IsCaPackFile`）用手柄，文件夹项目（`SystemFolder`）用带笔的文件夹，普通 Pack 用包裹。当前标记、只读锁和未保存圆点独立显示。长名称保留扩展名，悬停时按需读取完整路径和宿主插件预览。 |
+| `PackFileKindConverter` | 文件图标按扩展名、复合后缀和必要的父目录区分模型、贴图、动画、骨骼、材质、音频、场景和代码。VFX XML 与普通 XML 共用图标。保留宿主的排除标记和其他插件注册的图标。 |
 | `KitbashTemplates.xaml` | `ToolBand`、`ToolButton`、`ToolbarMenuHeader`、`InspectorLayout`、`InspectorTab`、字段折叠、贴图输入和底部动画／文件浏览模板。 |
 | `AnimationEditorTemplates.xaml` | `InspectorContentTabs`、`InspectorTabPanel`、固定侧栏滚动、META 条目、骨骼树、向量输入、`PrimaryAction`、播放与槽位。 |
 | `VisualEditorTemplates.xaml` | `VisualTreeItem`、`VisualListItem`、`VisualScroll`、`VisualSearch`、通道卡、树／列表容器。 |
@@ -210,16 +218,22 @@ v0.80 和 v0.81 的保存按钮先在 `Click` 中关闭窗口，再执行 `SaveC
 | --- | --- |
 | `HostTheme.cs` | 捕获与验证原生资源字典和画刷，提供设置页显示的宿主版本、基线版本及提交。 |
 | `HostWindowStyles.cs` | 找到主窗命名控件，处理标题栏、菜单、Pack 浏览、工作区标签与状态栏，各区域都持有可恢复的布局。 |
+| `MainStatusLayout.cs` | 状态栏左侧依次显示 AE 版本号、当前游戏和当前项目，列间距为 20 DIP。版本号沿用原生绑定，字号比左侧其他文字大 1 DIP，颜色相同。右侧保留安全模式提示。切换项目或返回主窗时从 AE 读取语言和游戏设置。直接编辑 Pack 时同时显示保存规则和必要的备份警告。 |
 | `EditorSurfaceStyles.cs` | 监看活动 presenter 和编辑器缓存，发现 Kitbasher、Batch 1、2、3A，跟踪工作区框及需还原的表面。 |
 | `WindowChromeStyles.cs` | 对已加载及后续打开的 Window 跟踪自绘窗框、焦点和客户区，转接独立窗口适配。 |
-| `WorkspaceAccentRule.cs` | 规则对齐和动态裁剪，按当前工作区注册的主面／分隔槽构造连贯强调框。 |
+| `WorkspaceSurfaceLayout.cs` | 跟踪编辑区边界和分隔槽位置，维护缓存面板的圆角裁剪。 |
 | `SplitterStyles.cs` | 原生 GridSplitter 的通用模板、跟踪与对应原厚度恢复。 |
 | `SplitterEdge.cs` | 四向圆弧、内椭圆、渐变填充与鼠标／拖动绑定。 |
 | `LayoutEdits.cs` | 依赖属性、动态资源、绑定、原 UI 对象、ToolBar 次序和事件的反向操作栈。 |
 | `SurfaceAdjustment.cs` | 原／应用本地值快照及有条件恢复。 |
-| `PackLabelStyles.cs` | Pack 文件树的标签、状态色与已选／未选前景适配，保留节点与命令。 |
+| `PackTreeLayout.cs`、`PackLabelStyles.cs` | 主窗口文件树直接显示在主窗背景上。Git Manager 提供 `GitSidebarTabs` 时，BetterUI 只调整标签外观，保留插件的切换逻辑。独立 Pack 弹窗沿用宿主标签及配色适配。 |
 | `InspectorTransition.cs` | 量测前遮挡、generation 与 DataContext 校验，刷新与急停恢复。 |
 | `KitbashStyles.cs` | Kitbasher 主布局、工作区、场景、检查器和工具栏适配的入口与资源。 |
+| `KitbashViewportLayout.cs` | 原生 3D 控件跨越菜单下方所有行。大纲根据原生 `CurrentEditor` 绑定内容同步收放属性区、分隔条、浮窗背景和可调整边缘。动画浮条与视窗左右及底边相距 10 DIP，展开时保持 3D 渲染尺寸。 |
+| `KitbashPanelHandles.cs` | 顶部工具栏、左侧工具栏、视窗选项、大纲和属性、动画栏、统计及坐标轴各自常驻一个收起箭头。隐藏后在对应边缘留恢复箭头。箭头平时无底色，悬停和按下复用工具栏的 `ToolButton` 模板。动画栏仅保留左侧的整栏隐藏箭头，点击标题文字或标题栏空白处展开和折叠内容。未提供视窗选项时省略对应箭头。通过宿主设置服务保存 `AppearanceSettings.HiddenKitbashPanels`，其余编辑器按类型单独保存到 `HiddenViewportPanels`。默认显示各组，不注册快捷键。 |
+| `SceneOverlay.cs` | 让原生 3D 控件跨越菜单以下所有行列，按实际尺寸裁剪圆角。工具、面板和调节宽高的分隔条叠放在场景内，空白区域仍由 3D 控件接收输入。 |
+| `KitbashHud.cs` | 接入浮窗时暂时隐藏宿主固定在上角的三项绘制。按场景实际绘制帧数计时，复用 `SceneInformationComponent.BuildStatsText` 的统计口径。下角坐标轴跟随相机矩阵，并把指针位置换算到 `ViewportGizmo.HitTestAxis` 和 `HandleClick` 所用坐标。停用时移除插件组件并恢复原生可见性。宿主升级需复核统计方法和轴的 110 像素范围、35 像素半径。 |
+| `ViewportGridStyles.cs`、`GroundGrid.cs`、`Theme/GroundGrid.fx` | 监听编辑器和独立预览中的 `WpfGame` 加载与卸载。仅对已有可用原生 `GridComponent`、相机和渲染引擎的视窗创建独立着色器。复用 `GridRenderItem`，逐帧读取原有的 `ShowGrid` 和 `GridColur`。按屏幕像素计算线宽和抗锯齿覆盖率，保留单位网格和每五格的主线，远处密线逐渐淡出。红蓝地面轴与网格使用预乘透明度，只参与普通绘制。失败、卸载或停用时恢复原生网格。独立窗口中的完整编辑器沿用所属布局，只有原生视窗的预览通过 `AdornerLayer` 放置统计、坐标轴和箭头。 |
 | `KitbashInspector.cs` | 根据场景项与视图类型整合检查器和材质容器，保留伴随控件与绑定。 |
 | `KitbashInspectorTabs.cs` | 保持一行检查器标签和窄栏横向滚动，管理网格／材质／动画与权重页。 |
 | `KitbashMaterialStyles.cs` | 材质、着色器和贴图路径行的间距、布局、水印与主题处理。 |
@@ -251,7 +265,7 @@ v0.80 和 v0.81 的保存按钮先在 `Click` 中关闭窗口，再执行 `SaveC
 | `SettingsDialogStyleTests.cs` | 验证新增按钮、插件页移位、双标签、旧版单页和未知 Plugins 结构，以及启停后控件、绑定与父级的恢复。 |
 | `SplitterEdgeTests.cs` | 四向外圆／内椭圆、切点、透明衰减与方角处理。 |
 | `ThemeTests.cs` | 跨版本及版本未知时的启动与停用、设置页保存及未保存还原、较新 schema 保护、异常资源保护、静态画刷和样式恢复、跟随 AE、可编辑控件部件、组合框与 AvalonEdit、按键和密度。 |
-| `WorkspaceAccentRuleTests.cs` | 描边宽度在分隔线位置和 DPI 下的量化、满宽和临时坐标夹取。 |
+| `WorkspaceSurfaceLayoutTests.cs` | 分隔槽边界在不同 DPI 下的对齐、满宽和临时坐标夹取。 |
 
 ### `Test.BetterUI.Renderer/` 文件清单
 
@@ -263,12 +277,13 @@ v0.80 和 v0.81 的保存按钮先在 `Click` 中关闭窗口，再执行 `SaveC
 | `BatchDocumentEditors.cs` | 九个文档工具的场景、工具泡、数据绑定、留白校验与图集组合。 |
 | `BatchStandaloneDialogs.cs` | 两项 3A 修整、独立窗口渲染及 `DialogLayoutSnapshot`，在窗口打开前后启用、停用并恢复。验证 BetterUI 的标签切换、未保存关闭、原生保存按钮、停用后重开与重新启用。 |
 | `BatchVisualEditors.cs` | BMD、CSC、VFX、贴图、TWUI 场景，核对视口、工具轨、Popups、Tab 切换和原生命令。 |
+| `ScenePanelCases.cs` | 逐组检查浮窗和常显箭头的边界、命中、隐藏和逆序恢复，检查收放前后渲染尺寸及全部隐藏时场景中央的鼠标命中。 |
 | `CaptureSurface.cs` | 离屏窗口、Dispatcher 帧、1600×900 样图、192 DPI 特写、真实 D3D 像素与 Popup 合成。 |
 | `DialogCases.cs` | 枚举实际宿主窗口类型，按构造参数准备依赖并识别已知 Win32 模态入口。 |
 | `PluginBrowserFixture.cs` | 为 Browse 提供固定 HTTP 响应和独立的插件、待处理变更及缓存路径。 |
 | `DocumentEditorFixtures.cs` | 装入文本、动画包、META、音频、Campaign、音乐数据及导出 Pack。 |
 | `EditorFixtures.cs` | 注册样例 Pack／RMV、动画、材质、贴图及各编辑器数据。 |
-| `LayoutAudit.cs` | 量测与几何门禁、Pack 状态对比、`BindingTrace` 收集绑定错误。 |
+| `LayoutAudit.cs` | 检查控件尺寸、位置、属性栏标题和标签的实际字重，对比 Pack 状态，通过 `BindingTrace` 收集绑定错误。 |
 | `MaterialValues.cs` | 捕获 Karl Franz 样例材质、着色器和路径数据，验证真实编辑改变值。 |
 | `NativeLayoutSnapshot.cs` | 缓存、树结构、原绑定、原动态资源、原生属性与命令身份。 |
 | `NativeWindowFrame.cs` | Win32 窗口边界和系统标题栏像素读回及合成。 |
@@ -309,7 +324,7 @@ v0.80 和 v0.81 的保存按钮先在 `Click` 中关闭窗口，再执行 `SaveC
 | `MusicProjectEditorView.xaml` | 空态提示局部样式仅控制可见性，子视图随加载状态惰性生成。 | 保留空态可见逻辑并补主题色，同样检查已载入的嵌入视图与 Build。 |
 | `MusicDatEditorView.xaml` | 原上下数据表和右侧代码 Tab 具有各自滚动与源绑定。 | 保留 Tab、函数、选择和原布局槽，检查表头、伪代码、指令与免责声明。 |
 | `AnimationBatchExportView.xaml` | 原 Pack 组与输出命令在同一短表单，宿主通过绑定决定候选与当前项限制。 | 保留清单组、ComboBox 和原按钮，以星号／自动行重排；测试多 Pack 清单、底栏位置和还原。 |
-| `SettingsWindow`／`SettingsView.xaml` | v0.81 在 General 和 Plugins 之间增加了 Pack 文件、视口和存储页，常规分组从四个变为两个，底部增加了恢复默认设置按钮。 | 按 `SaveCommand` 识别保存按钮，按 `PluginList`、`PluginBrowser` 绑定定位插件列表。核对常规各分组、保存按钮、两张表、复选框、搜索、详情与独立滚动。旧版单页走兼容路径，未知结构跳过局部样式。 |
+| `SettingsWindow`／`SettingsView.xaml` | v0.81 将部分设置拆到单独标签。视口把渲染和相机放在同一张网格，存储用堆叠面板排列文件夹与日志。 | 按标题和分隔符分组，保留控件和绑定。按 `SaveCommand` 识别保存按钮，同排左侧为恢复默认设置。按 `PluginList`、`PluginBrowser`、`PluginSettingsPages` 定位列表。复核切页后的高度、按钮对齐、插件页延迟加载及关闭主题后的原布局。 |
 | `AboutWindow` | Help → About AssetEditor 使用宿主窗口框架、三项外部命令及关闭按钮。 | 按主题度量调整操作区高度，保留原命令和 Enter／Esc，核对深浅主题及关闭主题后的恢复。 |
 | `SaveDialogWindow.xaml` | DockPanel 次序决定 LOD 表、勾选与操作区；LOD 布尔列原本取系统默认模板。 | 用原 Grid 和显示器套卡，布尔列派生模板，按原索引还原，检查路径浏览、保存和取消。 |
 | `ImportWindow`／`ExportWindow` | 字段标签列与冒号分列，导入器使用原 Expander 及其内容，导出器设置由 ContentControl 生成。 | 保留字段和选项宿主，仅调整可见布局、原设置内容和主按钮。验证实际 PNG 导入器和空设置的 DDS 导出器。 |
@@ -334,15 +349,17 @@ dotnet test BetterUI.sln --configuration Release --no-build
 
 `BetterUI.sln` 只包含插件和 `Test.BetterUI`。默认测试包含设置布局回归用例。宿主还原生成的 `TheAssetEditor/AssetEditor/obj/project.assets.json` 供 `Plugin.props` 判断哪些依赖由宿主提供。宿主的 MonoGame 构建任务会从子模块的 `GameWorld/ContentProject/.config/dotnet-tools.json` 还原内容构建工具。 [CR 共享构建工作流](https://github.com/TheAssetEditorGroup/TheAssetEditor-Plugins/blob/b86c2cfc313e0678e97a37e512a30cb796136851/.github/workflows/build-plugin.yml)
 
+`CompileGroundGrid` 和 `CompileSkeleton` 使用该清单中 `dotnet-mgcb` 3.8.1.303 自带的 `mgfxc.dll` 编译 DirectX 11 着色器，再将产物嵌入 `BetterUI.dll`。单独构建插件时若缺少编译器，可在 `TheAssetEditor/GameWorld/ContentProject` 运行 `dotnet tool restore`，也可用 `-p:GridEffectCompiler=...` 指向该版本的编译器。 `Theme/CscPlot.targets` 通过 Windows 的 D3D 编译器将 `CscPlot.hlsl` 编译为 WPF 像素着色器。三个编译产物均嵌入程序集。
+
 ### CI 产物与安装
 
-Release 构建将插件镜像到 `DevPlugins/better-ui/`。共享工作流将该目录的内容压缩到 `package/better-ui-1.0.1.zip`，并在 ZIP 旁放置独立的 `package/plugin.json`。ZIP 根目录有 `plugin.json`、`BetterUI.dll`、`BetterUI.deps.json` 和 `BetterUI.pdb`，ZIP 内外清单内容相同。推送与清单版本一致的标签 `v1.0.1` 后，共享工作流为 ZIP 生成构建来源证明，并创建 GitHub Release。插件列表会核对 ZIP、标签和源码提交。 [CR 市场校验器](https://github.com/TheAssetEditorGroup/TheAssetEditor-Plugins/blob/main/tools/plugin_list.py)
+Release 构建将插件镜像到 `DevPlugins/better-ui/`。共享工作流将该目录的内容压缩到 `package/better-ui-1.0.2.zip`，并在 ZIP 旁放置独立的 `package/plugin.json`。ZIP 根目录有 `plugin.json`、`BetterUI.dll`、`BetterUI.deps.json` 和 `BetterUI.pdb`，ZIP 内外清单内容相同。推送与清单版本一致的标签 `v1.0.2` 后，共享工作流为 ZIP 生成构建来源证明，并创建 GitHub Release。插件列表会核对 ZIP、标签和源码提交。 [CR 市场校验器](https://github.com/TheAssetEditorGroup/TheAssetEditor-Plugins/blob/main/tools/plugin_list.py)
 
 以下命令只用于本地测试。版本标签会触发公开发布，测试时不要推送标签。
 
 ```powershell
 New-Item -ItemType Directory -Path package -Force | Out-Null
-Compress-Archive -Path 'DevPlugins/better-ui/*' -DestinationPath 'package/better-ui-1.0.1.zip' -Force
+Compress-Archive -Path 'DevPlugins/better-ui/*' -DestinationPath 'package/better-ui-1.0.2.zip' -Force
 Copy-Item -LiteralPath 'DevPlugins/better-ui/plugin.json' -Destination 'package/plugin.json'
 ```
 
@@ -371,7 +388,7 @@ dotnet test BetterUI.sln --configuration Release --no-build --filter 'FullyQuali
 
 ### 使用包内 DLL 做离屏回读
 
-`scripts/render-views.ps1` 默认读取 `package/better-ui-1.0.1.zip`，也可用 `-PackagePath` 指定 ZIP。脚本核对 ZIP 清单中的构建宿主版本与本地 Release 清单是否一致，对比包内、默认 Release 输出及渲染器实际加载的 DLL。传入 `-AssetEditorRoot` 可用仓库内另一份宿主源码测试同一个包。运行宿主版本与构建版本不同时，脚本会提示并继续渲染。渲染器已针对所选宿主构建时可传 `-NoBuild`。
+`scripts/render-views.ps1` 默认读取 `package/better-ui-1.0.2.zip`，也可用 `-PackagePath` 指定 ZIP。脚本核对 ZIP 清单中的构建宿主版本与本地 Release 清单是否一致，对比包内、默认 Release 输出及渲染器实际加载的 DLL。传入 `-AssetEditorRoot` 可用仓库内另一份宿主源码测试同一个包。运行宿主版本与构建版本不同时，脚本会提示并继续渲染。渲染器已针对所选宿主构建时可传 `-NoBuild`。
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\render-views.ps1 -Showcase -NoBuild -TimeoutSeconds 240
@@ -381,11 +398,19 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\render-v
 | 模式 | 检查视图与输出 |
 | --- | --- |
 | `-Showcase` | 主窗工作区、Kitbasher、BetterUI 插件设置页、选择／焦点、材质、播放及窗口样板。写入 `showcase/<运行编号>/views/`。 |
-| `-Batch1` | 五个动画入口、骨骼上下布局、META 属性、动画搬运和播放。写入 `batch1/<运行编号>/views/`。 |
-| `-Batch2` | BMD、CSC、VFX、贴图、TWUI 实际类型及高 DPI 特写。写入 `batch2-v1.0.1/<运行编号>/views/`。 |
-| `-Batch3A` | 九个文档类编辑器、嵌入／独立文本、动画包、音频、音乐与批量导出。写入 `batch3a-v1.0.1/<运行编号>/views/`。 |
-| `-Batch3B` | 实开音频菜单、全高批量导出、设置 General／Installed／Browse／BetterUI、About、保存／导入／导出、骨骼映射、Pack 和文本输入。写入 `batch3b-v1.0.1/<运行编号>/views/`。用 `-Case SettingsWindow` 渲染深浅两套共八张设置截图，并在禁写模式下验证宿主保存和设置 JSON 回读，用 `-Case AboutWindow` 渲染两张 About 截图，用 `-Case CommonDialogs` 复查另外 6 个窗口，动画迁移的骨骼映射窗口单独使用 `-Case RetargetBoneMappingWindow`。 |
+| `-Batch1` | 五个动画入口、浮窗收放、骨骼上下布局、META 属性、动画搬运和播放。写入 `batch1/<运行编号>/views/`。 |
+| `-Batch2` | BMD、CSC、VFX、贴图、TWUI 实际类型及高 DPI 特写。无筛选时还用独立窗口承载原生 3D 视窗，检查浮窗收放、网格显隐、颜色、重新启用和关闭后的恢复。写入 `batch2-v1.0.2/<运行编号>/views/`。 |
+| `-Batch3A` | 九个文档类编辑器、嵌入／独立文本、动画包、音频、音乐与批量导出。写入 `batch3a-v1.0.2/<运行编号>/views/`。 |
+| `-Batch3B` | 实开音频菜单、全高批量导出、设置 General／Installed／Browse／BetterUI、About、保存／导入／导出、骨骼映射、Pack 和文本输入。写入 `batch3b-v1.0.2/<运行编号>/views/`。用 `-Case SettingsWindow` 渲染深浅两套设置截图，v0.80 共 8 张，v0.81 加上 Pack 文件、视口和存储共 14 张，并在禁写模式下验证宿主保存和设置 JSON 回读。用 `-Case AboutWindow` 渲染两张 About 截图，用 `-Case CommonDialogs` 复查另外 6 个窗口，动画迁移的骨骼映射窗口单独使用 `-Case RetargetBoneMappingWindow`。 |
 | 默认全量 | 省略模式参数后扫描宿主编辑器与可离屏窗口，写入 `all-views/<运行编号>/views/`。 |
+| `-Case PackTree` | 检查主窗口菜单与状态栏、文件树层级、长文件名、路径提示、选中与文件状态、搜索清空按钮。覆盖深浅色与三档密度，局部图位于 `views/tree/`。在 AE 0.81 测试环境可将 `BETTERUI_QA_GIT_MANAGER` 指向 Git Manager 0.6.2 插件的独立副本目录，额外验证侧栏标签悬停、间距、切换和树展开状态。 |
+| `-Batch3B -Case PackFileBrowserWindow` 或 `SavePackFileWindow` | 在真实对话框中展开目录，检查选择、图标、引导线、清空按钮、文件名绑定、保存菜单及停用恢复。 |
+| `-Batch3B -Case UtilityDialogs`、`AudioDialogs` 或 `KitbashTools` | 分别复查 10 个工具及系统窗口、4 个音频窗口或 5 个 Kitbash 对话框。错误、更新与任务数据使用本地样例。 |
+| `-Case MainStatus` | 在离线主窗检查状态栏左侧三列的顺序、间距、字号和颜色，以及游戏与项目切换、中英法三种语言、长名称省略、直接编辑 Pack 的提示和禁用后的还原。局部图位于 `views/status/`。版本号来自入口程序集，离线运行时使用渲染器自身的版本。 |
+| `-Case MainWindow-WorkspaceTabs` | 在同一张工作区卡片中检验悬停、选中、未保存提示、关闭命令和切换后的缓存。用 `-Showcase -Case MainWindow-MultiTab` 增加第三个标签，同时显示三种状态。局部图位于 `views/workspace/`。 |
+| `-Case Kitbash-` | 检查视窗裁剪、浮窗边距、工具区间隙的鼠标命中、分隔条拖动、动画栏展开和原生布局恢复。`KitbashPanelCases.cs` 逐组验证悬停、隐藏、边缘恢复、隐藏时切换选择、原坐标轴位置的点击、设置序列化和重新启用。可将 `BETTERUI_QA_BLENDER_CONTROLS` 指向 BlenderControls 插件独立副本，验证可选的坐标、轴心、X-Ray 和选择控件。 |
+| `BETTERUI_QA_GRID=1` 配合 `-Case Kitbash-` | `GroundGridCases.cs` 固定相机和模型姿态，对比原生网格与插件网格，检查开关、颜色、轴线和透明度。`views/ground/` 保存透视、低视角、正交、带模型的对照图和交替绘制的毫秒耗时。计时包含每批次一次 GPU 回读，不含窗口合成和交互。 |
+| `-Case MainSubmenus` | 在内存中排版主菜单的“已访问文件”“打开游戏 Pack”和“视频教程”。检查两侧弹出的预期间距为 3 DIP、首行居中对齐、间隙命中区域和双高亮。预览位于 `views/menus/`。实际屏幕边缘的弹出方向与鼠标横移由用户在 AE 内验收。 |
 
 每次调用选一种模式。`-Case` 可筛选该模式中的场景，例如 `-Showcase -Case Kitbash-MaterialTab`。`Test.BetterUI.Renderer` 的 `--batch2-live` 由自动化用例直接调用，覆盖已启用时的文件打开、切页和关页。所有图集写入 `.local/appearance-qa/`。`index.md` 提供图集入口，`report.json` 保存窗口诊断和运行时检查，`package.json` 保存 ZIP 及实际加载 DLL 的哈希，`images.sha256` 保存 PNG 哈希。
 
@@ -398,15 +423,23 @@ powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\render-v
 
 | 子系统 | 升级时的入口和动作 |
 | --- | --- |
-| 主窗／公共控件 | Pack 当前／只读文字与选择、搜索水印、系统菜单弹层、活动标签接缝、不同密度、焦点可见环、Combo 原部件与校验。 |
+| 主窗／公共控件 | Pack 当前／只读文字与选择、搜索水印、系统菜单弹层、工作区卡片和标签状态、不同密度、焦点可见环、Combo 原部件与校验。 |
 | Kitbasher | `SceneExplorerView` 多选，网格／材质／动画／权重页，换节点遮挡、窄栏横滚、贴图路径编辑／浏览／清除、可编辑附加骨骼下拉和帧切换。 |
 | Batch 1 | Super View META 的验证与向量、Keyframe 帧号／保存、Rider 重置及骑手／坐骑、Retarget 骨骼和设置、Skeleton 选中树与设置折叠。五个共用宿主页做原布局恢复。 |
-| Batch 2 | BMD／CSC 的添加及原撤销重做、CSC 242×258 舷窗、相机命令和两个分隔槽、VFX 画质和 CurveEditor、DDS／PNG／JPEG 的普通打开路径、TWUI 调试入口与画布。 |
+| Batch 2 | BMD／CSC 的添加及原撤销重做、CSC 242×258 舷窗、相机命令和面板调节边缘、VFX 画质和 CurveEditor、DDS／PNG／JPEG 的普通打开路径、TWUI 调试入口与画布。 |
 | Batch 3A | Text 普通、嵌入和独立窗口的文档状态；动画包非法正则；META 编辑与保存；Audio 两入口的菜单选项、语言、展开树和波形；Campaign BIN 状态表；Music 空／有项目、Build、DAT 的函数和代码；Export Pack 列表与底栏。 |
 | Batch 3B | Settings 常规页、插件列表和 BetterUI 设置页、Save LOD 表与布尔列、真实导入器和导出器路径、三个共享骨骼入口、Pack 浏览／保存／新建、文本确认与取消、列表水印、Photo／Pin、实时 Render 参数与新建 META 双击。 |
 
 5. **复跑发布门禁和实机验收。** 确认源码变更与新宿主基线，运行常规测试和显式真实宿主测试，串行运行相关渲染模式并逐窗读回，要求没有布局、配色、绑定、运行时和停用恢复诊断。生成正式 ZIP，验证 ZIP 根目录的四个文件、独立清单、数值版本和 SHA-256；让渲染器实际加载该 ZIP 的 DLL 并核对哈希。实机核对启动日志、插件页的版本、路径与依赖，试用应用／取消／重启／停用、鼠标和键盘、菜单快捷键、视口与音频、常用保存和导入导出。记录实际运行的宿主和插件构建，用户确认后再更新验收里程碑。
 
+
+## v1.0.2 验收记录
+
+2026-12-27，用户确认主界面、编辑器、工具窗口和最后一轮 Pack 文件浏览器调整，通过的末版为 `better-ui-1.0.1-packbrowser1-test.zip`。验收包 SHA-256 为 `891294FD71F1C382A9C40F31290DB32759D3F331B03D9C91D25F5166A9E528F1`，其中 BetterUI.dll 为 `7CA23D08AFD3AC669BCFEB72AA6E7591D896A594DF87F2A5E168FDD692739874`。转正时仅将插件版本改为 `1.0.2`，同步调整测试预期和文档。未修改 AE 或其他插件。
+
+- AE 0.80（`c4e82b8c`）是构建基线。Release 构建无警告，144 项常规测试通过。显式宿主检查首轮 26 项通过，更新已过时的用例数量和控件断言后，重跑的 10 项全部通过，合计覆盖 31 项。
+- AE 0.81（`55ccbcb5`）加载本地 1.0.2 包进行隔离检查。设置、音频与通用对话框、元数据编辑器、Pack 浏览与保存窗口共 48 个场景、52 项运行检查和 48 项停用恢复检查通过。0.81 仍可能提示插件的构建版本不同。
+- 换设备后从 `v1.0.2` 标签开始，运行 `git submodule update --init --recursive`，按上文「依赖与本地重建」恢复。分发使用 [标签工作流](https://github.com/Szy-Cathay/TheAssetEditor-Plugin-BetterUI/actions/workflows/build.yml) 生成的 [正式 ZIP 和清单](https://github.com/Szy-Cathay/TheAssetEditor-Plugin-BetterUI/releases/tag/v1.0.2)。安装前核对发布资产摘要和来源证明，升级 AE 后按上文清单复测。
 
 ## v1.0.1 验收记录
 

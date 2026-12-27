@@ -48,7 +48,7 @@ internal sealed partial class Batch3AEditorStyles(ThemeStyles theme)
 
     public void WatchWindow(Window window, LayoutEdits windowEdits)
     {
-        // The standalone text window can materialize its content after Window.Loaded.
+        // A standalone editor may be materialized or replaced after Window.Loaded.
         window.LayoutUpdated += Discover;
         windowEdits.OnRestore(() => window.LayoutUpdated -= Discover);
         Discover(null, EventArgs.Empty);
@@ -56,8 +56,11 @@ internal sealed partial class Batch3AEditorStyles(ThemeStyles theme)
         void Discover(object? sender, EventArgs args)
         {
             if (_active && window.IsLoaded && window.Content is FrameworkElement content)
-                foreach (var view in Nodes(content).OfType<UserControl>().Where(v => v.GetType().FullName is TextEditor or AnimationPack).ToArray())
-                    if (view.GetType().FullName != TextEditor || !HasAnimationPackParent(view))
+                foreach (var view in Nodes(content).OfType<UserControl>()
+                    .Where(v => v.GetType().FullName is TextEditor or AnimationPack or Batch2EditorStyles.Texture).ToArray())
+                    if (view.GetType().FullName == Batch2EditorStyles.Texture)
+                        theme.VisualEditors.TryApply(view);
+                    else if (view.GetType().FullName != TextEditor || !HasAnimationPackParent(view))
                         TryApply(view);
         }
     }
@@ -131,7 +134,7 @@ internal sealed partial class Batch3AEditorStyles(ThemeStyles theme)
             {
                 case TextEditor: TextToolBar((DockPanel)native); break;
                 case AnimationPack: AnimationPackLayout((Grid)native); break;
-                case Metadata: MetadataLayout((Grid)native); break;
+                case Metadata: MetadataLayout(wrapper, (Grid)native); break;
                 case AudioEditor: AudioEditorLayout((Grid)native); break;
                 case AudioExplorer: AudioExplorerLayout((Grid)native); break;
                 case Campaign: CampaignLayout((Grid)native); break;
@@ -171,14 +174,15 @@ internal sealed partial class Batch3AEditorStyles(ThemeStyles theme)
             card.SnapsToDevicePixels = true;
             if (!outer)
             {
-                var clip = new RectangleGeometry { RadiusX = 8, RadiusY = 8 };
-                card.Clip = clip;
-                card.SizeChanged += (_, _) => clip.Rect = new Rect(card.RenderSize);
+                // Replace the clip on resize. Mutating the shared geometry can keep the
+                // previous bounds in the rendered card after a splitter is moved.
+                card.SizeChanged += (_, _) => card.Clip = new RectangleGeometry(new Rect(card.RenderSize), 8, 8);
             }
             return card;
         }
 
-        private GridSplitter Split(Grid grid, FrameworkElement before, FrameworkElement after, Border first, Border second, bool rows = false)
+        private GridSplitter Split(Grid grid, FrameworkElement before, FrameworkElement after, Border first, Border second,
+            bool rows = false, bool autoGutter = false)
         {
             var slot = rows ? Grid.GetRow(before) + 1 : Grid.GetColumn(before) + 1;
             var splitter = grid.Children.OfType<GridSplitter>().SingleOrDefault(item =>
@@ -214,7 +218,7 @@ internal sealed partial class Batch3AEditorStyles(ThemeStyles theme)
                     PreserveLength(row, RowDefinition.HeightProperty);
                 _edits.Set(splitter, Grid.ColumnProperty, Grid.GetColumn(first));
                 _edits.Set(splitter, Grid.ColumnSpanProperty, Grid.GetColumnSpan(first));
-                _edits.Set(grid.RowDefinitions[slot], RowDefinition.HeightProperty, new GridLength(7));
+                _edits.Set(grid.RowDefinitions[slot], RowDefinition.HeightProperty, autoGutter ? GridLength.Auto : new GridLength(7));
                 _edits.Set(splitter, FrameworkElement.HeightProperty, 7d);
             }
             else
@@ -283,15 +287,16 @@ internal sealed partial class Batch3AEditorStyles(ThemeStyles theme)
             _edits.OverrideResourceValue(bar, Control.BorderThicknessProperty, new Thickness(0));
 
             foreach (var item in bar.Items.OfType<Separator>())
-            {
-                _edits.Set(item, FrameworkElement.LayoutTransformProperty, Transform.Identity);
-                _edits.Set(item, FrameworkElement.MarginProperty, new Thickness(5, 0, 5, 0));
-                _edits.OverrideResourceValue(item, Control.TemplateProperty, theme.KitbashTemplate("ToolbarVerticalRule"));
-            }
+                _edits.Collapse(item);
 
             foreach (var button in bar.Items.OfType<Button>())
             {
                 var path = Path(button, ButtonBase.CommandProperty);
+                if (path == "SaveCommand" && view.GetType().FullName == AnimationPack)
+                {
+                    PackApplyButton(button);
+                    continue;
+                }
                 var icon = path switch
                 {
                     "NewCommand" => MaterialIconKind.FilePlusOutline,
@@ -343,6 +348,7 @@ internal sealed partial class Batch3AEditorStyles(ThemeStyles theme)
 
         private void MenuBar(Menu menu)
         {
+            _edits.CompactMenu(menu, LocExtension.GetText("AudioEditor.Menu.Tools"));
             _edits.OverrideResourceValue(menu, Control.BackgroundProperty, Brushes.Transparent);
             _edits.OverrideResourceValue(menu, Control.BorderThicknessProperty, new Thickness(0));
             _edits.Set(menu, FrameworkElement.MarginProperty, new Thickness(4, 0, 4, 0));

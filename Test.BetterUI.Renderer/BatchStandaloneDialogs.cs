@@ -21,6 +21,7 @@ using Shared.Core.Settings;
 using Shared.Core.ToolCreation;
 using Shared.Ui.Common.Behaviors;
 using Editors.Shared.Core.Editors.BoneMapping;
+using Shared.Ui.BaseDialogs.SelectionListDialog;
 
 namespace Test.Appearance.Renderer;
 
@@ -29,6 +30,9 @@ internal sealed partial class RenderRun
     private static readonly (string Case, string Type, bool Extra)[] StandaloneDialogs =
     [
         ("SettingsWindow-General", "AssetEditor.Views.Settings.SettingsWindow", false),
+        ("SettingsWindow-PackFiles", "AssetEditor.Views.Settings.SettingsWindow", false),
+        ("SettingsWindow-Viewport", "AssetEditor.Views.Settings.SettingsWindow", false),
+        ("SettingsWindow-Storage", "AssetEditor.Views.Settings.SettingsWindow", false),
         ("SettingsWindow-Installed", "AssetEditor.Views.Settings.SettingsWindow", false),
         ("SettingsWindow-Browse", "AssetEditor.Views.Settings.SettingsWindow", false),
         ("SettingsWindow-BetterUI", "AssetEditor.Views.Settings.SettingsWindow", false),
@@ -59,37 +63,99 @@ internal sealed partial class RenderRun
             CaptureBalancedExporter(themeName, editors.Single(info => info.Id.Value == "AnimationBatchExporter_Editor"), trace);
 
         var factory = new DialogCases(_services, _main, _fixtures);
-        foreach (var (name, typeName, extra) in StandaloneDialogs)
+        if (filter == "UtilityDialogs")
         {
-            if (filter == null ? extra : filter == "CommonDialogs" ? !extra :
-                name != filter && !(filter == "SettingsWindow" && name.StartsWith("SettingsWindow", StringComparison.Ordinal)))
+            CaptureUtilityDialogs(themeName, windows, trace);
+            return;
+        }
+        var audio = filter == "AudioDialogs";
+        foreach (var (name, typeName, extra) in audio ? AudioDialogs : StandaloneDialogs)
+        {
+            if (filter == "KitbashTools" ? name is not ("ReRiggingWindow" or "MeshFitterWindow" or "SelectionListWindow" or "PhotoStudioWindow" or "PinToolWindow") :
+                filter == null ? extra : filter == "CommonDialogs" ? !extra :
+                !audio && name != filter && !(filter == "SettingsWindow" && name.StartsWith("SettingsWindow", StringComparison.Ordinal)))
                 continue;
 
             var type = windows.Single(type => type.FullName == typeName);
             var page = name switch
             {
                 "SettingsWindow-Installed" => SettingsPage.Installed,
+                "SettingsWindow-PackFiles" => SettingsPage.PackFiles,
+                "SettingsWindow-Viewport" => SettingsPage.Viewport,
+                "SettingsWindow-Storage" => SettingsPage.Storage,
                 "SettingsWindow-Browse" => SettingsPage.Browse,
                 "SettingsWindow-BetterUI" => SettingsPage.BetterUI,
                 _ => SettingsPage.General,
             };
+            if (page is SettingsPage.PackFiles or SettingsPage.Viewport or SettingsPage.Storage &&
+                (filter == null || typeof(AssetEditor.App).Assembly.GetName().Version < new Version(0, 81)))
+                continue;
             DialogLayoutSnapshot? baseline = null;
             Capture(themeName, name, type.FullName!, _ =>
             {
                 DemandActiveTheme();
-                var window = factory.Create(type, page);
-                PopulateDialog(window, name);
+                var window = factory.Create(type);
+                if (audio)
+                    PopulateAudioDialog(window);
+                else
+                    PopulateDialog(window, name);
+                if (name == "SelectionListWindow" && filter == "KitbashTools")
+                {
+                    var picker = new SelectionListViewModel<string> { WindowTitle = "Select mesh to copy material from" };
+                    foreach (var part in new[] { "body", "armour", "helmet", "boots", "belt", "gloves", "sword", "shield" })
+                        picker.ItemList.Add(new() { DisplayName = $"brt_lord_{part} - @szy\\models\\brt_lord_{part}_base_colour.dds", ItemValue = part });
+                    ((SelectionListWindow)window).SetDataContextAndFilterConfig(picker);
+                }
                 baseline = new DialogLayoutSnapshot(window);
                 return window;
             }, null, trace, inspect: window =>
             {
+                if (page != SettingsPage.General)
+                {
+                    DialogCases.SelectSettingsPage(window, page);
+                    CaptureSurface.Pump();
+                }
                 var opened = CheckDialog(window, name);
+                if (name is "PackFileBrowserWindow" or "SavePackFileWindow")
+                    CaptureSurface.Save(window, CaptureSurface.Elements(window).ToArray(),
+                        Path.Combine(output, "tree", themeName + "-" + name + ".png"));
+                if (audio)
+                    CheckAudioDialog(window, opened);
+                if (filter == "KitbashTools")
+                {
+                    CheckToolDialog(window, name, opened);
+                    if (name == "PinToolWindow")
+                    {
+                        var mode = CaptureSurface.Elements(window).OfType<ComboBox>().Single();
+                        var original = mode.SelectedIndex;
+                        mode.SetCurrentValue(Selector.SelectedIndexProperty, 1 - original);
+                        CaptureSurface.Pump();
+                        CheckToolDialog(window, name, opened);
+                        if (CaptureSurface.Elements(window).OfType<ListView>().Count() != 2)
+                            opened.Add("SkinWrap did not display both lists.");
+                        SaveTool(name + "-SkinWrap");
+                        mode.SetCurrentValue(Selector.SelectedIndexProperty, original);
+                        CaptureSurface.Pump();
+                    }
+                    SaveTool(name);
+                    void SaveTool(string key) => CaptureSurface.Save(window, CaptureSurface.Elements(window).ToArray(),
+                        Path.Combine(output, "tools", themeName, key + ".png"));
+                }
+                if (filter == "SettingsWindow")
+                    CaptureSurface.Save(window, CaptureSurface.Elements(window).ToArray(),
+                        Path.Combine(output, "settings", themeName, name + ".png"));
+                if (name == "SettingsWindow-General")
+                    CheckSettingsNavigation(window, opened);
                 if (page == SettingsPage.Browse)
                     CheckBrowseInteraction(window, opened);
                 SetEnabled(false);
                 var restore = baseline!.Verify(window).ToList();
                 SetEnabled(true);
                 opened.AddRange(CheckDialog(window, name).Select(issue => "Enable while open: " + issue));
+                if (audio)
+                    CheckAudioDialog(window, opened);
+                if (filter == "KitbashTools")
+                    CheckToolDialog(window, name, opened);
                 SetEnabled(false);
                 restore.AddRange(baseline.Verify(window));
                 SetEnabled(true);
@@ -119,6 +185,29 @@ internal sealed partial class RenderRun
             "ImportWindow" or "ExportWindow" or "MeshFitterWindow" or "ReRiggingWindow" or "RetargetBoneMappingWindow" => "ImportExportAndBoneMapping",
             _ => null,
         };
+    }
+
+    private static void CheckSettingsNavigation(Window window, List<string> issues)
+    {
+        var tabs = DialogCases.SettingsTabs(window).Outer;
+        var general = (ScrollViewer)tabs.SelectedContent;
+        if (general.ViewportHeight - ((FrameworkElement)general.Content).DesiredSize.Height > 1)
+            issues.Add("General has extra space above the footer.");
+        var openingBounds = new Rect(window.Left, window.Top, window.ActualWidth, window.ActualHeight);
+        var tabSize = tabs.RenderSize;
+        var actions = ((Grid)window.Content).Children.OfType<Button>()
+            .Select(button => (Button: button, Position: button.TranslatePoint(default, window))).ToArray();
+        var pages = tabs.Items.OfType<TabItem>().ToArray();
+        foreach (var tab in pages.Skip(1).Append(pages[0]))
+        {
+            tabs.SelectedItem = tab;
+            CaptureSurface.Pump();
+            if (new Rect(window.Left, window.Top, window.ActualWidth, window.ActualHeight) != openingBounds ||
+                tabs.RenderSize != tabSize)
+                issues.Add($"{tab.Header} changed the window bounds or tab area.");
+            if (actions.Any(action => action.Button.TranslatePoint(default, window) != action.Position))
+                issues.Add($"{tab.Header} moved the settings actions.");
+        }
     }
 
     private void CheckAppearanceSettings(DialogCases factory, Type windowType)
@@ -419,6 +508,54 @@ internal sealed partial class RenderRun
         });
     }
 
+    private void CheckToolDialog(Window window, string name, List<string> issues)
+    {
+        var nodes = CaptureSurface.Elements(window).Where(n => n.IsVisible).ToArray();
+        if (!nodes.Any(n => n.Name == "titlebar" && n.ActualHeight >= 30))
+            issues.Add("Tool dialog lost its native caption and window controls.");
+        foreach (var text in nodes.OfType<TextBlock>().Where(t => t.FontWeight != FontWeights.Normal && !string.IsNullOrWhiteSpace(t.Text)))
+            issues.Add($"Unexpected {text.FontWeight} text: {text.Text}");
+        var footer = nodes.OfType<Button>().Where(b => b.Height == 30 && b.MinWidth >= 104).ToArray();
+        var expected = name switch { "SelectionListWindow" or "PhotoStudioWindow" => 3, "PinToolWindow" => 1, _ => 2 };
+        if (footer.Length != expected || footer.Any(b => b.FontWeight != FontWeights.Normal || b.RenderSize != footer[0].RenderSize ||
+            Math.Abs(b.TranslatePoint(default, window).Y - footer[0].TranslatePoint(default, window).Y) > 1))
+            issues.Add("Tool dialog footer actions are missing or not aligned.");
+        if (name is "MeshFitterWindow" or "ReRiggingWindow")
+        {
+            var trees = nodes.OfType<TreeView>().ToArray();
+            if (trees.Length != 2 || Math.Abs(trees[0].TranslatePoint(default, window).Y - trees[1].TranslatePoint(default, window).Y) > 1)
+                issues.Add("Bone trees do not start on the same line.");
+            if (name == "MeshFitterWindow" && (nodes.OfType<Border>().Where(b => b.Name == "AppearanceFitParameters").ToArray()
+                is not [{ Child: Grid { Children.Count: 2 } parameters }] ||
+                CaptureSurface.Elements(parameters).OfType<TextBox>().Count() != 11 ||
+                CaptureSurface.Elements(parameters).OfType<CheckBox>().Count() != 2 ||
+                CaptureSurface.Elements(parameters).OfType<Button>().Count() != 2))
+                issues.Add("All mesh transforms and both actions should share one card.");
+        }
+        if (name == "SelectionListWindow" && (window.Title != _language.Get("Appearance.Dialog.CopyMaterial") ||
+            nodes.OfType<TextBox>().Single().ActualHeight != 30))
+            issues.Add("Material picker title or filter layout is incorrect.");
+        if (name == "PhotoStudioWindow" && (nodes.OfType<Separator>().Any() ||
+            nodes.OfType<Border>().Count(b => b.Name == "AppearancePhotoSection") != 2))
+            issues.Add("Camera and lighting should have two separate cards.");
+        if (footer.Length > 0 && Math.Abs(window.ActualHeight - footer[0].TranslatePoint(new Point(0, 30), window).Y - 15) > 1)
+            issues.Add($"Uneven footer inset: {window.ActualHeight - footer[0].TranslatePoint(new Point(0, 30), window).Y}.");
+        if (name == "PinToolWindow")
+        {
+            var mode = nodes.OfType<ComboBox>().Single();
+            if (nodes.OfType<GroupBox>().Count() != 2)
+                issues.Add("Pin did not fit the active mode.");
+            var popup = (Popup)mode.Template.FindName("PART_Popup", mode);
+            var panel = (FrameworkElement)popup.Child;
+            panel.Measure(new Size(mode.ActualWidth, 300));
+            panel.Arrange(new Rect(panel.DesiredSize));
+            panel.UpdateLayout();
+            if (mode.ItemContainerGenerator.ContainerFromIndex(mode.SelectedIndex) is not ComboBoxItem item ||
+                item.FontWeight != FontWeights.Normal)
+                issues.Add("The selected transfer mode must use regular text.");
+        }
+    }
+
     private static List<string> CheckDialog(Window window, string name)
     {
         var problems = new List<string>();
@@ -431,23 +568,63 @@ internal sealed partial class RenderRun
                 button.Height == 30 && button.Background is SolidColorBrush brush &&
                 root.TryFindResource("Appearance.Focus") is SolidColorBrush accent && brush.Color == accent.Color))
             problems.Add("The visible primary action has no borderless accent.");
+        if (name is "PackFileBrowserWindow" or "SavePackFileWindow")
+            CheckPackDialog((Grid)root, problems);
         if (name.StartsWith("SettingsWindow-", StringComparison.Ordinal))
         {
             var (outerTabs, _, innerTabs) = DialogCases.SettingsTabs(window);
+            var actions = ((Grid)root).Children.OfType<Button>().ToArray();
+            var save = actions.Single(button => BindingOperations.GetBinding(button, ButtonBase.CommandProperty)?.Path.Path == "SaveCommand");
+            if (actions.Any(button => button.RenderSize != save.RenderSize || button.FontWeight != FontWeights.Normal ||
+                    Math.Abs(button.TranslatePoint(default, root).Y - save.TranslatePoint(default, root).Y) > 1))
+                problems.Add("Settings actions differ in size, baseline or weight.");
+            if (nodes.OfType<TextBlock>().Any(text => text.FontWeight != FontWeights.Normal))
+                problems.Add("Settings text is still bold.");
+            if (name is "SettingsWindow-PackFiles" or "SettingsWindow-Viewport" or "SettingsWindow-Storage")
+            {
+                var cards = nodes.OfType<Border>().Where(item => item.Name == "AppearanceSettingsSection")
+                    .OrderBy(card => card.TranslatePoint(default, root).Y).ToArray();
+                if (cards.Length != (name == "SettingsWindow-PackFiles" ? 1 : 2) ||
+                    cards.Any(card => card.CornerRadius != new CornerRadius(8) || card.Padding != new Thickness(10, 10, 10, 5)) ||
+                    cards.Zip(cards.Skip(1)).Any(pair => Math.Abs(Gap(pair.First, pair.Second) - outerTabs.Padding.Top) > 1) ||
+                    nodes.OfType<Separator>().Any())
+                    problems.Add($"{name} does not match the General section layout.");
+            }
             if (name == "SettingsWindow-General")
             {
                 var general = (Grid)((ScrollViewer)((TabItem)outerTabs.Items[0]).Content).Content;
-                if (general.RowDefinitions.Count == 0 ||
-                    nodes.OfType<Border>().Count(item => item.Name == "AppearanceSettingsSection") != general.RowDefinitions.Count)
+                var cards = general.Children.OfType<Border>().Where(item => item.Name == "AppearanceSettingsSection").OrderBy(Grid.GetRow).ToArray();
+                if (general.RowDefinitions.Count == 0 || cards.Length != general.RowDefinitions.Count)
                     problems.Add("General settings did not materialize a rounded section for every row.");
+                else
+                {
+                    var gap = outerTabs.Padding.Top;
+                    if (cards.Zip(cards.Skip(1)).Any(pair => Math.Abs(Gap(pair.First, pair.Second) - gap) > 1))
+                        problems.Add("General section gaps differ from the tab gap.");
+                    var app = (Grid)cards[0].Child;
+                    var labels = app.Children.OfType<TextBlock>().Where(label => Grid.GetRow(label) > 0).ToArray();
+                    var steps = labels.Zip(labels.Skip(1), (a, b) => b.TranslatePoint(default, app).Y - a.TranslatePoint(default, app).Y).ToArray();
+                    if (steps.Length > 0 && steps.Max() - steps.Min() > 1)
+                        problems.Add("General field rows have uneven spacing.");
+                }
             }
             if (!HasStyledTabs(outerTabs) || (innerTabs.IsVisible && !HasStyledTabs(innerTabs)))
                 problems.Add("Settings tabs do not use the horizontal inspector header style.");
             if (name == "SettingsWindow-BetterUI")
             {
-                if (!nodes.OfType<ListBox>().Any(list => list.SelectedItem is PluginSettingsPageViewModel
-                    { PluginId: "better-ui", Name: "BetterUI" }))
+                if (!nodes.Any(node => node.Name == "AppearanceSettingsPluginNavigation") ||
+                    !nodes.Any(node => node.Name == "AppearanceSettingsPluginPage"))
+                    problems.Add("Plugin settings have no navigation or page card.");
+                var navigation = nodes.OfType<ListBox>().FirstOrDefault(list => list.SelectedItem is PluginSettingsPageViewModel
+                    { PluginId: "better-ui", Name: "BetterUI" });
+                if (navigation == null)
                     problems.Add("BetterUI is missing from the host's plugin settings list.");
+                else if (navigation.ItemContainerGenerator.ContainerFromIndex(navigation.SelectedIndex) is not ListBoxItem item ||
+                    item.Template.FindName("Face", item) is not Border { Child: ContentPresenter, Background: SolidColorBrush fill } ||
+                    item.TryFindResource("Appearance.Selected") is not SolidColorBrush selected || fill.Color != selected.Color)
+                    problems.Add("Plugin navigation must show selection with the row background alone.");
+                else if (item.Margin != new Thickness(0, 1, 0, 1))
+                    problems.Add("Plugin navigation items need a small vertical gap.");
                 foreach (var control in new[] { "EnabledToggle", "PresetPicker", "AccentPicker", "DensityPicker", "ScaleSlider", "RestoreNativeButton" })
                     if (!nodes.Any(node => node.Name == control && node.IsEnabled))
                         problems.Add($"Missing or disabled BetterUI control: {control}");
@@ -459,6 +636,9 @@ internal sealed partial class RenderRun
             var card = browse ? "AppearanceSettingsBrowseList" : "AppearanceSettingsInstalledList";
             if (!nodes.OfType<DataGrid>().Any(table => table.Items.Count > 0 && table.Parent is Border border && border.Name == card))
                 problems.Add("The visible plugin list did not appear inside its rounded card.");
+            var rows = nodes.OfType<DataGridRow>().Where(row => row.IsVisible).OrderBy(row => row.GetIndex()).ToArray();
+            if (rows.Length < 2 || rows.Zip(rows.Skip(1)).Any(pair => Math.Abs(Gap(pair.First, pair.Second) - 2) > 0.75))
+                problems.Add("Adjacent plugin rows must have a 2 DIP gap.");
             if (!nodes.OfType<Border>().Any(border => border.CornerRadius.TopLeft == 8 && border.Child is ScrollViewer scroll &&
                 scroll.Template.FindName("PART_VerticalScrollBar", scroll) is ScrollBar && scroll.HorizontalScrollBarVisibility == ScrollBarVisibility.Disabled))
                 problems.Add("The selected plugin details did not have a rounded card and independent scrolling.");
@@ -500,9 +680,13 @@ internal sealed partial class RenderRun
         }
         return problems;
 
+        double Gap(FrameworkElement a, FrameworkElement b) =>
+            b.TranslatePoint(default, root).Y - a.TranslatePoint(new Point(0, a.ActualHeight), root).Y;
+
         static bool HasStyledTabs(TabControl tabs) =>
-            tabs.Template.FindName("AppearanceInspectorTabScroll", tabs) is ScrollViewer &&
-            tabs.Items.OfType<TabItem>().Where(item => item.IsVisible).All(item => item.Template.FindName("Face", item) is Border { CornerRadius.TopLeft: 4 });
+            tabs.Template.FindName("AppearanceInspectorTabScroll", tabs) is ScrollViewer { Parent: DockPanel } &&
+            tabs.Items.OfType<TabItem>().Where(item => item.IsVisible).All(item =>
+                item.FontWeight == FontWeights.Normal && item.Template.FindName("Face", item) is Border { CornerRadius.TopLeft: 4 });
     }
 
     private void PopulateDialog(Window window, string name)
@@ -510,6 +694,8 @@ internal sealed partial class RenderRun
         var packs = _services.GetRequiredService<IPackFileService>();
         if (window.DataContext is BoneMappingViewModel bones)
         {
+            if (name == "MeshFitterWindow")
+                bones.ShowTransformSection.Value = true;
             var mesh = Bone(0, "root", Bone(1, "pelvis", Bone(2, "spine_01", Bone(3, "spine_02"), Bone(4, "clavicle_l"), Bone(5, "clavicle_r"))));
             var target = Bone(0, "root", Bone(1, "pelvis", Bone(2, "spine_01", Bone(3, "spine_02"), Bone(4, "upperarm_l"), Bone(5, "upperarm_r"))));
             bones.Initialize(new RemappedAnimatedBoneConfiguration

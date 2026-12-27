@@ -1,14 +1,17 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Editors.Appearance.Theme;
+using Shared.Ui.BaseDialogs.PackFileTree;
 using Shared.Ui.Common.Behaviors;
 
 namespace Editors.Appearance.Compatibility;
 
-internal sealed class StandaloneDialogStyles(ThemeStyles theme, LayoutEdits edits)
+internal sealed partial class StandaloneDialogStyles(ThemeStyles theme, LayoutEdits edits)
 {
     private const string Settings = "AssetEditor.Views.Settings.SettingsWindow";
     private const string About = "AssetEditor.Views.About.AboutWindow";
@@ -30,22 +33,78 @@ internal sealed class StandaloneDialogStyles(ThemeStyles theme, LayoutEdits edit
 
     public bool Apply(Window window)
     {
+        if (window.Content is UserControl details && details.GetType().FullName == "TextureEditor.Views.TextureInformationView")
+            return TextureDetails(window, details);
         if (window.Content is not Panel root)
             return false;
 
         switch (window.GetType().FullName)
         {
-            case Settings: SettingsLayout((Grid)root); break;
+            case "Editors.CampaignAnimationSetEditor.Views.OpenCampaignBinWindow":
+            case "Editors.CampaignAnimationSetEditor.Views.BattleFragmentPickerWindow":
+                CampaignPicker(window, (Grid)root);
+                break;
+            case "Editors.CampaignAnimationSetEditor.Views.AddStatusWindow":
+            case "Editors.CampaignAnimationSetEditor.Views.SaveCampaignBinAsWindow":
+                CampaignEntry(window, (Grid)root);
+                break;
+            case "Editors.AnimatioReTarget.Editor.Saving.SaveWindow":
+                RetargetSave(window, (StackPanel)root);
+                break;
+            case "Editors.KitbasherEditor.ChildEditors.VertexDebugger.VertexDebuggerWindow":
+                VertexDebugger(window, (Grid)root);
+                break;
+            case "Shared.Ui.BaseDialogs.ErrorListDialog.ErrorListWindow":
+                ErrorReport(window, (Grid)root);
+                break;
+            case "Shared.Ui.BaseDialogs.StandardDialog.ExceptionHandling.CustomExceptionWindow":
+                ExceptionDetails(window, (DockPanel)root);
+                break;
+            case "Shared.Ui.BaseDialogs.StandardDialog.LongRunningTask.LongRunningTaskWindow":
+                TaskProgress((StackPanel)root);
+                break;
+            case "AssetEditor.Views.Updater.UpdaterWindow":
+                UpdateNotes(window, (Grid)root);
+                break;
+            case Settings: SettingsLayout(window, (Grid)root); break;
             case About: AboutLayout(root); break;
             case Save: SaveLayout((Grid)root); break;
             case Import: TransferLayout((Grid)root, import: true); break;
             case Export: TransferLayout((Grid)root, import: false); break;
-            case MeshFitter or Rerig or RetargetMapping: BoneDialog(root); break;
+            case MeshFitter:
+                // Leave space for the transforms without reducing the source tree to a few rows.
+                var area = SystemParameters.WorkArea;
+                var available = area.Contains(window.Left, window.Top) ? area.Bottom - window.Top : area.Height;
+                if (window.Height == 500 && available > 520)
+                    edits.Set(window, FrameworkElement.HeightProperty, Math.Min(620, available - 20));
+                BoneDialog(root, kitbash: true);
+                break;
+            case Rerig: BoneDialog(root, kitbash: true); break;
+            case RetargetMapping: BoneDialog(root, kitbash: false); break;
             case PackBrowser or SavePack: PackLayout((Grid)root); break;
             case TextInput: TextLayout(window, (Grid)root); break;
+            case "Shared.Ui.BaseDialogs.ToolSelector.ToolSelectorWindow" when root is DockPanel picker:
+                ToolSelector(picker);
+                break;
             case NewPack: NewPackLayout((Grid)root); break;
+            case Selection when window.Title == CopyMaterialTitle: MaterialPicker(window, (Grid)root); break;
             case Selection: SelectionLayout((Grid)root); break;
-            case Photo or Pin or Render or NewMetadata: CommonLayout(root, window.GetType().FullName!); break;
+            case Photo: PhotoLayout(window, root); break;
+            case Pin: PinLayout(window, (DockPanel)root); break;
+            case "Editors.MusicProjectEditor.Views.AddCultureWizardWindow": MusicCulture(window, (Grid)root); break;
+            case "Editors.Audio.AudioEditor.Presentation.NewAudioProject.NewAudioProjectWindow":
+                AudioDialog(window, (Grid)root, "Create", ["Name", "PackFolder", "Language"]);
+                break;
+            case "Editors.Audio.AudioProjectConverter.AudioProjectConverterWindow":
+                AudioDialog(window, (Grid)root, "Convert", ["Name", "PackFolder", "Actor", "Wem", "Bnk", "Wwise", "Xml"]);
+                break;
+            case "Editors.Audio.AudioProjectMerger.AudioProjectMergerWindow":
+                AudioDialog(window, (Grid)root, "Merge", ["Result", "PackFolder", "Base", "Incoming"]);
+                break;
+            case "Editors.Audio.DialogueEventMerger.DialogueEventMergerWindow":
+                AudioDialog(window, (Grid)root, "Generate", ["Suffix", "Banks"]);
+                break;
+            case Render or NewMetadata: CommonLayout(root, window.GetType().FullName!); break;
             default: return false;
         }
 
@@ -54,53 +113,284 @@ internal sealed class StandaloneDialogStyles(ThemeStyles theme, LayoutEdits edit
         return true;
     }
 
-    private void SettingsLayout(Grid root)
+    private void ToolSelector(DockPanel root)
+    {
+        if (root.Children.OfType<ListView>().FirstOrDefault(list => list.Name == "PossibleTools") is not { } tools ||
+            root.Children.OfType<Button>().FirstOrDefault() is not { } open)
+            return;
+
+        Card(root, tools, "AppearanceToolChoices").Padding = new Thickness(5);
+        edits.Set(tools, FrameworkElement.MarginProperty, new Thickness(0));
+        edits.Set(tools, Control.BackgroundProperty, Brushes.Transparent);
+        edits.Set(tools, Control.BorderThicknessProperty, new Thickness(0));
+        // The standard ListView reserves a GridView column header even for a single list of choices.
+        edits.Set(tools, Control.TemplateProperty, theme.AnimationTemplate("MetadataItems"));
+        var rows = new Style(typeof(ListViewItem), tools.ItemContainerStyle);
+        rows.Setters.Add(new Setter(Control.TemplateProperty, theme.DocumentTemplate("DocumentListRow")));
+        rows.Setters.Add(new Setter(FrameworkElement.MinHeightProperty, 26d));
+        rows.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.Normal));
+        rows.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension("Appearance.Text")));
+        rows.Setters.Add(new Setter(FrameworkElement.FocusVisualStyleProperty, theme.KeyboardFocusVisual));
+        edits.Set(tools, ItemsControl.ItemContainerStyleProperty, rows);
+
+        edits.Set(open, FrameworkElement.MarginProperty, new Thickness(0, 10, 0, 0));
+        edits.Set(open, Control.FontWeightProperty, FontWeights.Normal);
+        Primary(open, HorizontalAlignment.Stretch);
+    }
+
+    private const double SettingsGap = 12;
+    private const double FieldGap = 5; // Also used by the host's game directory row template.
+    private const double SectionInset = 10;
+    private static readonly Thickness PluginRowMargin = new(0, 1, 0, 1);
+
+    private void SettingsLayout(Window window, Grid root)
     {
         var tabs = (TabControl)root.Children.OfType<UserControl>().Single().Content;
         var pages = tabs.Items.OfType<TabItem>().ToArray();
         SettingsTabs(tabs);
+        RegularOptions(tabs);
 
         var scroll = (ScrollViewer)pages[0].Content;
-        Scroll(scroll, new Thickness(0, 3, 12, 0));
+        // The native viewer reserves scrollbar space only while the bar is visible.
+        edits.Set(scroll, Control.PaddingProperty, new Thickness(0));
         var general = (Grid)scroll.Content;
         edits.Set(general, FrameworkElement.MarginProperty, new Thickness(0));
         foreach (var section in general.Children.OfType<Grid>().ToArray())
+            SettingsSection(general, section);
+
+        // In 0.81 Pack Files, Viewport and Storage have separate scrollable pages.
+        foreach (var page in pages.Skip(1).Select(tab => tab.Content).OfType<ScrollViewer>())
+            SettingsFormPage(page);
+
+        if (root.Children.OfType<Button>().FirstOrDefault(button => Command(button) == "SaveCommand") is { } save)
+            SettingsActions(root, save);
+        foreach (var page in pages.Select(tab => tab.Content).OfType<Grid>())
         {
-            var heading = section.Children.OfType<TextBlock>().First();
-            var card = Card(general, section, "AppearanceSettingsSection");
-            card.Padding = new Thickness(10, 0, 10, 7);
-            card.Margin = new Thickness(0, 0, 0, 7);
-            edits.Set(heading, Grid.ColumnSpanProperty, Math.Max(section.ColumnDefinitions.Count, 1));
-            edits.Set(heading, FrameworkElement.MarginProperty, new Thickness(4, 0, 4, 0));
-            edits.Set(heading, FrameworkElement.HeightProperty, 28d);
-            edits.Set(heading, TextBlock.PaddingProperty, new Thickness(0, 6, 0, 0));
-            edits.Set(heading, TextBlock.FontSizeProperty, 12d);
-            edits.Set(heading, TextBlock.FontWeightProperty, FontWeights.SemiBold);
-            foreach (var separator in section.Children.OfType<Separator>())
-                edits.Collapse(separator);
-            foreach (var input in section.Children.OfType<CheckBox>())
-            {
-                edits.Set(input, FrameworkElement.MarginProperty, new Thickness(2, 0, 0, 5));
-                var label = section.Children.OfType<TextBlock>().FirstOrDefault(text => Grid.GetRow(text) == Grid.GetRow(input));
-                if (label != null)
-                    edits.Set(label, FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
-            }
+            if (page.Children.OfType<ListBox>().FirstOrDefault(list =>
+                BindingOperations.GetBinding(list, ItemsControl.ItemsSourceProperty)?.Path.Path == "PluginSettingsPages") is { } navigation)
+                PluginSettings(page, navigation);
+            else
+                PluginLayout(page);
         }
 
-        // Host versions can add actions beside Save and move Plugins between other tabs.
-        if (root.Children.OfType<Button>().FirstOrDefault(button => Command(button) == "SaveCommand") is { } save)
-            Primary(save);
-        foreach (var page in pages.Select(tab => tab.Content).OfType<Grid>())
-            PluginLayout(page);
+        // The host measures General before the themed controls settle. Trim its spare
+        // space once, then keep the same window and footer bounds on every tab.
+        var openingLayout = window.Dispatcher.InvokeAsync(() =>
+        {
+            if (!window.IsVisible || window.WindowState != WindowState.Normal ||
+                tabs.SelectedContent != scroll || scroll.ViewportHeight <= 0)
+                return;
+            var spare = Math.Floor(scroll.ViewportHeight - general.DesiredSize.Height);
+            if (spare > 0)
+                edits.Set(window, FrameworkElement.HeightProperty, window.ActualHeight - spare);
+        }, DispatcherPriority.ContextIdle);
+        edits.OnRestore(() => openingLayout.Abort());
+    }
+
+    private void RegularOptions(FrameworkElement scope)
+    {
+        if (scope.Resources.Contains(typeof(ComboBoxItem)))
+            return;
+        var items = new Style(typeof(ComboBoxItem), scope.TryFindResource(typeof(ComboBoxItem)) as Style);
+        var selected = new Trigger { Property = ComboBoxItem.IsSelectedProperty, Value = true };
+        selected.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.Normal));
+        items.Triggers.Add(selected);
+        scope.Resources.Add(typeof(ComboBoxItem), items);
+        edits.OnRestore(() => scope.Resources.Remove(typeof(ComboBoxItem)));
+    }
+
+    private void SettingsSection(Panel parent, Panel section)
+    {
+        var first = parent is Grid ? Grid.GetRow(section) == 0 : parent.Children.IndexOf(section) == 0;
+        var card = Card(parent, section, "AppearanceSettingsSection");
+        card.Padding = new Thickness(SectionInset, SectionInset, SectionInset, SectionInset - FieldGap);
+        card.Margin = new Thickness(0, first ? 0 : SettingsGap, 0, 0);
+        if (section is Grid form)
+            SettingsFields(form);
+    }
+
+    private void SettingsFormPage(ScrollViewer page)
+    {
+        if (page.Content is Grid form)
+        {
+            var starts = form.Children.OfType<Separator>().Select(line => Grid.GetRow(line) - 1).Order().ToArray();
+            if (starts.Length == 0 || starts[0] != 0 || starts.Any(row =>
+                    !form.Children.OfType<TextBlock>().Any(label => Grid.GetRow(label) == row)))
+                return;
+            var stack = new StackPanel();
+            edits.WrapContent(page, stack);
+            edits.Set(form, FrameworkElement.MarginProperty, new Thickness(0));
+            // Viewport shares one grid between Rendering and Camera. Keep the existing controls,
+            // bindings and column widths, and split only at the host's section headings.
+            foreach (var start in starts.Skip(1).Reverse())
+            {
+                var next = new Grid();
+                foreach (var column in form.ColumnDefinitions)
+                    next.ColumnDefinitions.Add(new ColumnDefinition { Width = column.Width });
+                foreach (var row in form.RowDefinitions.Skip(start))
+                    next.RowDefinitions.Add(new RowDefinition { Height = row.Height });
+                edits.Add(stack, next, 1);
+                foreach (var child in form.Children.OfType<FrameworkElement>().Where(item => Grid.GetRow(item) >= start).ToArray())
+                {
+                    edits.Move(form, next, child, next.Children.Count);
+                    edits.Set(child, Grid.RowProperty, Grid.GetRow(child) - start);
+                }
+            }
+            foreach (var section in stack.Children.OfType<Grid>().ToArray())
+                SettingsSection(stack, section);
+        }
+        else if (page.Content is StackPanel storage &&
+                 storage.Children is [TextBlock title, Separator line, Grid path, ItemsControl folders, Grid logs] &&
+                 BindingOperations.GetBinding(folders, ItemsControl.ItemsSourceProperty)?.Path.Path == "StorageFolders")
+        {
+            edits.Set(storage, FrameworkElement.MarginProperty, new Thickness(0));
+            var paths = new StackPanel();
+            edits.Add(storage, paths, 0);
+            foreach (var item in new FrameworkElement[] { title, line, path, folders })
+                edits.Move(storage, paths, item, paths.Children.Count);
+            edits.Collapse(line);
+            SettingsHeading(title);
+            SettingsSection(storage, paths);
+            SettingsSection(storage, logs);
+        }
+        else
+            return;
+        edits.Set(page, Control.PaddingProperty, new Thickness(0));
+    }
+
+    private void SettingsHeading(TextBlock title)
+    {
+        edits.Set(title, FrameworkElement.MarginProperty, new Thickness(5, 0, 0, FieldGap));
+        edits.Resource(title, TextBlock.FontSizeProperty, "Appearance.PaneHeadingSize");
+    }
+
+    private void SettingsFields(Grid form)
+    {
+        var separators = form.Children.OfType<Separator>().ToArray();
+        if (separators.Length == 0)
+            return;
+        foreach (var separator in separators)
+            edits.Collapse(separator);
+        foreach (var text in form.Children.OfType<TextBlock>())
+        {
+            var row = Grid.GetRow(text);
+            edits.Set(text, FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+            if (separators.Any(line => Grid.GetRow(line) == row + 1))
+            {
+                edits.Set(text, Grid.ColumnSpanProperty, Math.Max(form.ColumnDefinitions.Count, 1));
+                SettingsHeading(text);
+            }
+            else
+                edits.Set(text, FrameworkElement.MarginProperty, new Thickness(5, 0, 0, FieldGap));
+        }
+        foreach (var row in form.Children.OfType<StackPanel>().Where(panel => panel.Orientation == Orientation.Horizontal))
+            edits.Resource(row, FrameworkElement.MinHeightProperty, "Appearance.ControlHeight");
+        foreach (var check in form.Children.OfType<CheckBox>())
+        {
+            edits.Resource(check, FrameworkElement.MinHeightProperty, "Appearance.ControlHeight");
+            edits.Set(check, FrameworkElement.MarginProperty, new Thickness(2, 0, 0, FieldGap));
+        }
+        foreach (var list in form.Children.OfType<ItemsControl>().Where(list =>
+            BindingOperations.GetBinding(list, ItemsControl.ItemsSourceProperty)?.Path.Path == "GameDirectores"))
+        {
+            // The host generates directory names from a DataTemplate, including after tab changes.
+            var labels = new Style(typeof(TextBlock), list.TryFindResource(typeof(TextBlock)) as Style);
+            labels.Setters.Add(new Setter(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center));
+            var rows = new Style(typeof(ContentPresenter), list.ItemContainerStyle);
+            rows.Resources.Add(typeof(TextBlock), labels);
+            edits.Set(list, ItemsControl.ItemContainerStyleProperty, rows);
+        }
+    }
+
+    private void SettingsActions(Grid root, Button save)
+    {
+        // Reset is a Click handler, not a command. Preserve both native buttons and their handlers.
+        var reset = root.Children.OfType<Button>().FirstOrDefault(button =>
+            Grid.GetRow(button) == Grid.GetRow(save) && button.HorizontalAlignment == HorizontalAlignment.Left &&
+            button.Command == null && !BindingOperations.IsDataBound(button, ButtonBase.CommandProperty));
+        StyleAction(save, true);
+        if (reset == null)
+        {
+            edits.Set(save, FrameworkElement.WidthProperty, double.NaN);
+            return;
+        }
+        StyleAction(reset, false);
+        // Allow a longer translated Reset caption to grow both buttons together.
+        edits.Bind(save, FrameworkElement.WidthProperty, new Binding(nameof(FrameworkElement.ActualWidth)) { Source = reset });
+
+        void StyleAction(Button button, bool primary)
+        {
+            CompactAction(button, primary);
+            edits.Set(button, Control.FontWeightProperty, FontWeights.Normal);
+            edits.Set(button, FrameworkElement.HeightProperty, 30d);
+            edits.Set(button, FrameworkElement.MinWidthProperty, 104d);
+            edits.Set(button, FrameworkElement.MarginProperty, new Thickness(0, SettingsGap, 0, 0));
+            if (primary)
+            {
+                edits.Resource(button, Control.ForegroundProperty, "Appearance.CheckMark");
+                if (string.IsNullOrEmpty(button.Name))
+                    edits.Set(button, FrameworkElement.NameProperty, "AppearanceDialogPrimary");
+            }
+        }
     }
 
     private void SettingsTabs(TabControl tabs)
     {
-        edits.OverrideResourceValue(tabs, Control.TemplateProperty, theme.AnimationTemplate("InspectorContentTabs"));
+        edits.OverrideResourceValue(tabs, Control.TemplateProperty, theme.DialogTemplate("SettingsTabs"));
         edits.OverrideResourceValue(tabs, ItemsControl.ItemsPanelProperty, theme.AnimationItemsPanel("InspectorTabPanel"));
         edits.Set(tabs, FrameworkElement.MarginProperty, new Thickness(0));
+        edits.Set(tabs, Control.PaddingProperty, new Thickness(0, SettingsGap, 0, 0));
         foreach (var tab in tabs.Items.OfType<TabItem>())
+        {
             edits.OverrideResourceValue(tab, FrameworkElement.StyleProperty, theme.KitbashTabStyle);
+            edits.Set(tab, Control.FontWeightProperty, FontWeights.Normal);
+        }
+    }
+
+    private void PluginSettings(Grid page, ListBox navigation)
+    {
+        if (page.Children.OfType<ScrollViewer>().FirstOrDefault()?.Content is not ContentControl content ||
+            content.Parent is not ScrollViewer scroll)
+            return;
+        edits.Set(page, FrameworkElement.MarginProperty, new Thickness(0));
+        edits.Set(navigation, FrameworkElement.MarginProperty, new Thickness(0));
+        var sidebar = Card(page, navigation, "AppearanceSettingsPluginNavigation");
+        sidebar.Margin = new Thickness(0, 0, SettingsGap, 0);
+        sidebar.Padding = new Thickness(FieldGap);
+        List(navigation, theme.DialogTemplate("SettingsNavigationItem"), PluginRowMargin);
+        var body = Card(page, scroll, "AppearanceSettingsPluginPage");
+        body.Padding = new Thickness(SectionInset);
+        edits.Set(content, FrameworkElement.MarginProperty, new Thickness(0));
+        edits.Set(content, Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch);
+
+        // AE creates each plugin page lazily and reuses it. Restore the previous view on selection change.
+        var viewEdits = new LayoutEdits();
+        var property = DependencyPropertyDescriptor.FromProperty(ContentControl.ContentProperty, typeof(ContentControl));
+        property.AddValueChanged(content, UpdatePage);
+        edits.OnRestore(() =>
+        {
+            property.RemoveValueChanged(content, UpdatePage);
+            viewEdits.Restore();
+        });
+        UpdatePage(null, EventArgs.Empty);
+
+        void UpdatePage(object? sender, EventArgs args)
+        {
+            viewEdits.Restore();
+            if (content.Content is not UserControl view)
+                return;
+            if (view is Editors.Appearance.Settings.AppearanceSettingsPage && view.Content is Border panel)
+            {
+                viewEdits.Set(panel, Border.BorderThicknessProperty, new Thickness(0));
+                viewEdits.Set(panel, Border.PaddingProperty, new Thickness(0));
+                viewEdits.OverrideResourceValue(panel, Border.BackgroundProperty, Brushes.Transparent);
+            }
+            else if (view.Content is StackPanel stack)
+                viewEdits.Set(stack, FrameworkElement.MarginProperty, new Thickness(0));
+            foreach (var element in Nodes(view))
+                if (element is TextBlock or Control && (FontWeight)element.GetValue(Control.FontWeightProperty) != FontWeights.Normal)
+                    viewEdits.Set(element, Control.FontWeightProperty, FontWeights.Normal);
+        }
     }
 
     private void PluginLayout(Grid plugins)
@@ -123,13 +413,13 @@ internal sealed class StandaloneDialogStyles(ThemeStyles theme, LayoutEdits edit
         SettingsTabs(tabs);
         edits.Set(plugins, FrameworkElement.MarginProperty, new Thickness(0));
         if (plugins.Children.OfType<TextBlock>().FirstOrDefault() is { } accessNote)
-            PluginNotice(accessNote, "Appearance.Muted", new Thickness(2, 4, 2, 9));
+            PluginNotice(accessNote, "Appearance.Muted", new Thickness(0, 0, 0, SettingsGap));
         PluginTable(installed, "AppearanceSettingsInstalledList");
         PluginTable(browse, "AppearanceSettingsBrowseList");
         if (BoundText(installed, "HasChanges", UIElement.VisibilityProperty) is { } restart)
-            PluginNotice(restart, "Appearance.Muted", new Thickness(2, 0, 2, 5));
+            PluginNotice(restart, "Appearance.Muted", new Thickness(0, SettingsGap, 0, 0));
         if (BoundText(browse, "Message", TextBlock.TextProperty) is { } message)
-            PluginNotice(message, "Appearance.Text", new Thickness(2, 0, 2, 5));
+            PluginNotice(message, "Appearance.Text", new Thickness(0, SettingsGap, 0, 0));
         if (browse.Children.OfType<DockPanel>().FirstOrDefault() is { } toolbar)
             PluginToolbar(toolbar);
         if (plugins.Children.OfType<StackPanel>().FirstOrDefault(panel =>
@@ -154,20 +444,29 @@ internal sealed class StandaloneDialogStyles(ThemeStyles theme, LayoutEdits edit
         var details = page.Children.OfType<Border>().FirstOrDefault(border =>
             Grid.GetRow(border) == Grid.GetRow(table) && Grid.GetColumn(border) > Grid.GetColumn(table) && border.Child is ScrollViewer);
         var tableCard = Card(page, table, cardName);
-        tableCard.Margin = new Thickness(0, 3, 7, 6);
+        tableCard.Margin = new Thickness(0, 0, details == null ? 0 : SettingsGap, 0);
+        tableCard.Padding = new Thickness(FieldGap);
         edits.Set(table, FrameworkElement.MarginProperty, new Thickness(0));
-        Table(table);
+        Table(table, PluginRowMargin);
 
         if (details?.Child is not ScrollViewer scroll)
             return;
         edits.Set(details, Border.CornerRadiusProperty, new CornerRadius(8));
-        edits.OverrideResourceValue(details, Border.BorderBrushProperty, Brushes.Transparent);
-        edits.Set(details, Border.BorderThicknessProperty, new Thickness(0));
-        edits.Set(details, FrameworkElement.MarginProperty, new Thickness(0, 3, 0, 6));
+        edits.OverrideResourceValue(details, Border.BorderBrushProperty, details.TryFindResource("Appearance.Divider") ?? Brushes.Transparent);
+        edits.Set(details, Border.BorderThicknessProperty, new Thickness(1));
+        edits.Set(details, FrameworkElement.MarginProperty, new Thickness(0));
         edits.Resource(details, Border.BackgroundProperty, "Appearance.Surface.Card");
-        Scroll(scroll, new Thickness(3, 2, 10, 2));
+        Scroll(scroll, new Thickness(SectionInset, SectionInset, SettingsGap, SectionInset));
         if (scroll.Content is not StackPanel body)
             return;
+        edits.Set(body, FrameworkElement.MarginProperty, new Thickness(0));
+        if (BoundText(body, "Name", TextBlock.TextProperty) is { } title)
+        {
+            edits.Resource(title, TextBlock.FontSizeProperty, "Appearance.PaneHeadingSize");
+            edits.Set(title, FrameworkElement.MarginProperty, new Thickness(0, 0, 0, FieldGap));
+        }
+        foreach (var field in body.Children.OfType<Grid>())
+            edits.Set(field, FrameworkElement.MarginProperty, new Thickness(0, 0, 0, FieldGap));
         if (BoundText(body, "Note", TextBlock.TextProperty) is { } note)
             PluginNotice(note, "Appearance.Muted", new Thickness(0, 4, 0, 0));
         foreach (var button in body.Children.OfType<WrapPanel>().SelectMany(actions => actions.Children.OfType<Button>()))
@@ -179,7 +478,7 @@ internal sealed class StandaloneDialogStyles(ThemeStyles theme, LayoutEdits edit
 
     private void PluginToolbar(DockPanel toolbar)
     {
-        edits.Set(toolbar, FrameworkElement.MarginProperty, new Thickness(0, 0, 0, 5));
+        edits.Set(toolbar, FrameworkElement.MarginProperty, new Thickness(0, 0, 0, SettingsGap));
         foreach (var button in toolbar.Children.OfType<Button>())
             CompactAction(button);
         if (toolbar.Children.OfType<TextBox>().FirstOrDefault() is { } search)
@@ -193,13 +492,12 @@ internal sealed class StandaloneDialogStyles(ThemeStyles theme, LayoutEdits edit
 
     private void PluginChanges(StackPanel changes)
     {
-        edits.Set(changes, FrameworkElement.MarginProperty, new Thickness(2, 0, 2, 0));
+        edits.Set(changes, FrameworkElement.MarginProperty, new Thickness(0));
         if (BoundText(changes, "Failures", TextBlock.TextProperty) is { } failures)
-            PluginNotice(failures, "Appearance.Danger", new Thickness(0, 0, 0, 5));
+            PluginNotice(failures, "Appearance.Danger", new Thickness(0, SettingsGap, 0, 0));
         if (changes.Children.OfType<StackPanel>().FirstOrDefault() is not { } pending)
             return;
-        if (pending.Children.OfType<TextBlock>().FirstOrDefault() is { } title)
-            edits.Set(title, TextBlock.FontWeightProperty, FontWeights.SemiBold);
+        edits.Set(pending, FrameworkElement.MarginProperty, new Thickness(0, SettingsGap, 0, 0));
         if (pending.Children.OfType<ScrollViewer>().FirstOrDefault() is { } scroll)
             Scroll(scroll, new Thickness(0, 0, 12, 0));
     }
@@ -319,12 +617,12 @@ internal sealed class StandaloneDialogStyles(ThemeStyles theme, LayoutEdits edit
         }
     }
 
-    private void BoneDialog(Panel root)
+    private void BoneDialog(Panel root, bool kitbash)
     {
         var mapping = Nodes(root).OfType<UserControl>().Single(view =>
             view.GetType().FullName == "Editors.Shared.Core.Editors.BoneMapping.View.BoneMappingView");
         var native = (Grid)mapping.Content;
-        edits.Set(native.ColumnDefinitions[1], ColumnDefinition.WidthProperty, new GridLength(8));
+        edits.Set(native.ColumnDefinitions[1], ColumnDefinition.WidthProperty, new GridLength(kitbash ? SettingsGap : 8));
         foreach (var side in native.Children.OfType<Grid>().Where(grid => grid.Children.OfType<TreeView>().Any()).ToArray())
         {
             Card(native, side, "AppearanceBoneTreeCard");
@@ -343,18 +641,34 @@ internal sealed class StandaloneDialogStyles(ThemeStyles theme, LayoutEdits edit
                     edits.Set(text, TextBlock.TextProperty, Caption(text.Text).TrimEnd('-', '–', '—').TrimEnd() + "  ");
                 edits.OverrideResourceValue(text, TextBlock.TextDecorationsProperty, new TextDecorationCollection());
                 edits.Set(text, TextBlock.FontSizeProperty, 12d);
-                edits.Set(text, TextBlock.FontWeightProperty, FontWeights.SemiBold);
+                edits.Set(text, TextBlock.FontWeightProperty, kitbash ? FontWeights.Normal : FontWeights.SemiBold);
             }
             var search = side.Children.OfType<TextBox>().Single();
             edits.OverrideResourceValue(search, Control.TemplateProperty, theme.KitbashTemplate("FieldInput"));
             edits.OverrideResourceValue(search, Control.BorderBrushProperty, Brushes.Transparent);
-            edits.Set(search, FrameworkElement.MarginProperty, new Thickness(8, 7, 3, 4));
+            edits.Set(search, FrameworkElement.MarginProperty, new Thickness(8, 7, kitbash ? 6 : 3, 4));
             edits.Set(search, FrameworkElement.MinHeightProperty, 25d);
             var clear = side.Children.OfType<Button>().Single();
+            if (kitbash)
+            {
+                ToolAction(clear, height: 25);
+                edits.Set(clear, FrameworkElement.MinWidthProperty, 54d);
+            }
             edits.Set(clear, FrameworkElement.MarginProperty, new Thickness(0, 7, 8, 4));
-            foreach (var check in side.Children.OfType<CheckBox>())
-                edits.Set(check, FrameworkElement.MarginProperty, new Thickness(8, 0, 0, 4));
             var tree = side.Children.OfType<TreeView>().Single();
+            foreach (var check in side.Children.OfType<CheckBox>())
+            {
+                if (kitbash)
+                {
+                    // Keep both trees level. The filter belongs with the mapping controls below the source tree.
+                    edits.Set(side.RowDefinitions[2], RowDefinition.HeightProperty, new GridLength(1, GridUnitType.Star));
+                    edits.Set(side.RowDefinitions[3], RowDefinition.HeightProperty, GridLength.Auto);
+                    edits.Set(tree, Grid.RowProperty, 2);
+                    edits.Set(check, Grid.RowProperty, 3);
+                    edits.Set(check, Grid.ColumnSpanProperty, 2);
+                }
+                edits.Set(check, FrameworkElement.MarginProperty, new Thickness(8, 0, 0, 4));
+            }
             List(tree);
             if (BindingOperations.GetBinding(tree, ItemsControl.ItemsSourceProperty)?.Path.Path == "MeshBones.Values")
                 edits.OverrideResourceValue(tree, ItemsControl.ItemTemplateProperty, theme.DialogDataTemplate("DialogMeshBone"));
@@ -362,12 +676,25 @@ internal sealed class StandaloneDialogStyles(ThemeStyles theme, LayoutEdits edit
             foreach (var actions in side.Children.OfType<StackPanel>().Where(panel => panel != heading))
             {
                 edits.Set(actions, FrameworkElement.MarginProperty, new Thickness(8, 2, 8, 8));
-                foreach (var button in Nodes(actions).OfType<Button>())
-                    edits.Set(button, FrameworkElement.MinHeightProperty, 26d);
+                if (kitbash)
+                    SpaceMappingButtons(actions);
+                else
+                    foreach (var button in Nodes(actions).OfType<Button>())
+                        edits.Set(button, FrameworkElement.MinHeightProperty, 26d);
             }
         }
 
         var barPanel = root.Children.OfType<DockPanel>().Single();
+        if (kitbash)
+        {
+            if (root.Children.OfType<UserControl>().FirstOrDefault(c => c.GetType().Name == "BoneMappingMetaDataView")?.Content is Grid form)
+                FitParameters(form);
+            var pair = barPanel.Children.OfType<Button>().ToArray();
+            edits.Set(barPanel, FrameworkElement.MarginProperty, new Thickness(0, SettingsGap, 0, 0));
+            FooterButton(pair[0], true);
+            FooterButton(pair[1], false, new Thickness(0, 0, 8, 0));
+            return;
+        }
         edits.Set(barPanel, FrameworkElement.MarginProperty, new Thickness(0, 6, 0, 0));
         var buttons = barPanel.Children.OfType<Button>().ToArray();
         var confirm = buttons[0];
@@ -385,16 +712,18 @@ internal sealed class StandaloneDialogStyles(ThemeStyles theme, LayoutEdits edit
 
     private void PackLayout(Grid root)
     {
-        var browser = root.Children.OfType<UserControl>().Single();
-        var card = Card(root, browser, "AppearancePackBrowserWell");
-        card.Padding = new Thickness(7);
-        foreach (var tree in Nodes(browser).OfType<TreeView>())
-            List(tree);
-        Primary(root.Children.OfType<Button>().Single());
-        foreach (var input in root.Children.OfType<TextBox>())
+        var browser = root.Children.OfType<PackFileBrowserView>().Single();
+        PackTreeLayout.Attach(browser, edits, theme, hideTitle: true);
+
+        var action = root.Children.OfType<Button>().Single();
+        UtilityAction(action, primary: true);
+        edits.Set(action, FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Right);
+        edits.Set(action, FrameworkElement.MarginProperty, new Thickness(0, 8, 0, 0));
+        if (root.Children.OfType<TextBox>().SingleOrDefault() is { } input)
         {
             edits.Set(input, FrameworkElement.MarginProperty, new Thickness(0, 8, 8, 0));
-            edits.Set(input, FrameworkElement.MinHeightProperty, 28d);
+            edits.Set(input, FrameworkElement.MinHeightProperty, 30d);
+            edits.Set(input, Control.VerticalContentAlignmentProperty, VerticalAlignment.Center);
         }
     }
 
@@ -423,18 +752,31 @@ internal sealed class StandaloneDialogStyles(ThemeStyles theme, LayoutEdits edit
             edits.Set(input, FrameworkElement.HeightProperty, 27d);
     }
 
-    private void SelectionLayout(Grid root)
+    private void SelectionLayout(Grid root, bool material = false)
     {
         var selection = root.Children.OfType<UserControl>().Single();
         Card(root, selection, "AppearanceSelectionWell").Padding = new Thickness(4);
         foreach (var list in Nodes(selection).OfType<ListView>())
             List(list);
         var actions = root.Children.OfType<DockPanel>().Single();
-        edits.Set(actions, FrameworkElement.MarginProperty, new Thickness(0, 8, 0, 0));
-        Primary(actions.Children.OfType<Button>().Last());
+        edits.Set(actions, FrameworkElement.MarginProperty, new Thickness(0, material ? SettingsGap : 8, 0, 0));
+        if (material)
+        {
+            var buttons = actions.Children.OfType<Button>().ToArray();
+            FooterButton(buttons[0], false, new Thickness(0, 0, 8, 0));
+            FooterButton(buttons[1], false, new Thickness(0, 0, 8, 0));
+            FooterButton(buttons[2], true, new Thickness(8, 0, 0, 0));
+            var filter = actions.Children.OfType<StackPanel>().Single();
+            var label = filter.Children.OfType<Label>().Single();
+            edits.Collapse(label);
+            edits.Set(filter.Children.OfType<TextBox>().Single(), System.Windows.Automation.AutomationProperties.NameProperty,
+                Caption(label.Content.ToString()!));
+        }
+        else
+            Primary(actions.Children.OfType<Button>().Last());
         foreach (var input in Nodes(actions).OfType<TextBox>())
         {
-            edits.Set(input, FrameworkElement.HeightProperty, 27d);
+            edits.Set(input, FrameworkElement.HeightProperty, material ? 30d : 27d);
             edits.OverrideResourceValue(input, Control.TemplateProperty, theme.Template("AnimationFilterChrome"));
             edits.Bind(input, FrameworkElement.TagProperty, new Binding
             {
@@ -453,15 +795,7 @@ internal sealed class StandaloneDialogStyles(ThemeStyles theme, LayoutEdits edit
             List(list);
         }
 
-        if (type == Photo)
-        {
-            var body = root.Children.OfType<DockPanel>().Single();
-            Card(root, body, "AppearancePhotoForm").Padding = new Thickness(8);
-            Primary(body.Children.OfType<Button>().Single(button => Command(button) == "TakeScreenshotCommand"));
-        }
-        else if (type == Pin)
-            Primary(root.Children.OfType<Button>().Single());
-        else if (type == Render)
+        if (type == Render)
         {
             // Leave live colour pickers attached so changing the appearance cannot reinitialize them.
             foreach (var attribute in root.Children.OfType<global::Shared.Ui.BaseDialogs.AeAttribute>())
@@ -505,12 +839,14 @@ internal sealed class StandaloneDialogStyles(ThemeStyles theme, LayoutEdits edit
         edits.Set(scroll, ScrollViewer.VerticalScrollBarVisibilityProperty, ScrollBarVisibility.Auto);
     }
 
-    private void Table(DataGrid table)
+    private void Table(DataGrid table, Thickness? rowMargin = null)
     {
         edits.OverrideResourceValue(table, Control.BackgroundProperty, Brushes.Transparent);
         edits.OverrideResourceValue(table, Control.BorderThicknessProperty, new Thickness(0));
         edits.Set(table, DataGrid.GridLinesVisibilityProperty, DataGridGridLinesVisibility.None);
         var rows = new Style(typeof(DataGridRow), table.RowStyle ?? table.TryFindResource(typeof(DataGridRow)) as Style);
+        if (rowMargin.HasValue)
+            rows.Setters.Add(new Setter(FrameworkElement.MarginProperty, rowMargin.Value));
         rows.Setters.Add(new Setter(Control.TemplateProperty, theme.DocumentTemplate("DocumentTableRow")));
         rows.Setters.Add(new Setter(Control.BackgroundProperty, Brushes.Transparent));
         rows.Setters.Add(new Setter(FrameworkElement.FocusVisualStyleProperty, theme.KeyboardFocusVisual));
@@ -534,14 +870,16 @@ internal sealed class StandaloneDialogStyles(ThemeStyles theme, LayoutEdits edit
         }
     }
 
-    private void List(ItemsControl items)
+    private void List(ItemsControl items, ControlTemplate? rowTemplate = null, Thickness? rowMargin = null)
     {
         var tree = items is TreeView;
         var columns = items is ListView { View: GridView };
         var type = tree ? typeof(TreeViewItem) : items is ListView ? typeof(ListViewItem) : typeof(ListBoxItem);
         var rows = new Style(type, items.ItemContainerStyle ?? items.TryFindResource(type) as Style);
+        if (rowMargin.HasValue)
+            rows.Setters.Add(new Setter(FrameworkElement.MarginProperty, rowMargin.Value));
         if (!columns)
-            rows.Setters.Add(new Setter(Control.TemplateProperty, theme.VisualTemplate(tree ? "VisualTreeItem" : "VisualListItem")));
+            rows.Setters.Add(new Setter(Control.TemplateProperty, rowTemplate ?? theme.VisualTemplate(tree ? "VisualTreeItem" : "VisualListItem")));
         rows.Setters.Add(new Setter(Control.BackgroundProperty, Brushes.Transparent));
         rows.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension("Appearance.Text")));
         rows.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(0)));

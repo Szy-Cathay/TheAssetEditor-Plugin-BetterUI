@@ -15,6 +15,15 @@ internal sealed partial class Batch2EditorStyles
             var type = list is TreeView ? typeof(TreeViewItem) : typeof(ListBoxItem);
             var themed = (Style?)list.TryFindResource(type);
             var rows = new Style(type, themed);
+            var fitted = view.GetType().FullName is Vfx or Bmd or Csc;
+            if (fitted)
+            {
+                rows.Setters.Add(new Setter(FrameworkElement.TagProperty, list is TreeView ? "Rounded" : "Vfx"));
+                if (view.GetType().FullName == Csc && list is ListBox)
+                    rows.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(0, 1, 0, 1)));
+                rows.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
+                rows.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.Normal));
+            }
             if (list.ItemContainerStyle is { } native)
                 foreach (var setter in native.Setters)
                     rows.Setters.Add(setter);
@@ -29,7 +38,8 @@ internal sealed partial class Batch2EditorStyles
                 edits.Set(list, Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch);
             }
             edits.OverrideResourceValue(list, ItemsControl.ItemContainerStyleProperty, rows);
-            edits.OverrideResourceValue(list, Control.TemplateProperty, theme.VisualTemplate(list is TreeView ? "VisualTree" : "VisualList"));
+            edits.OverrideResourceValue(list, Control.TemplateProperty,
+                theme.VisualTemplate(list is TreeView ? (fitted ? "FittedTree" : "VisualTree") : "VisualList"));
             edits.OverrideResourceValue(list, Control.BackgroundProperty, Brushes.Transparent);
             edits.Set(list, Control.BorderThicknessProperty, new Thickness(0));
         }
@@ -53,20 +63,44 @@ internal sealed partial class Batch2EditorStyles
                 {
                     switch (element)
                     {
-                        case TreeViewItem row when view.GetType().FullName == Bmd &&
+                        case TreeViewItem row when view.GetType().FullName is Bmd or Csc &&
                             !ReferenceEquals(row.Template, theme.VisualTemplate("VisualTreeItem")):
                             Once(row, edits =>
                             {
                                 edits.OverrideResourceValue(row, Control.TemplateProperty, theme.VisualTemplate("VisualTreeItem"));
+                                edits.Set(row, FrameworkElement.TagProperty, "Rounded");
+                                edits.Set(row, Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch);
+                                edits.Set(row, Control.FontWeightProperty, FontWeights.Normal);
                                 edits.Set(row, FrameworkElement.FocusVisualStyleProperty, theme.KeyboardFocusVisual);
                             });
+                            break;
+                        case StackPanel point when view.GetType().FullName == Bmd && point.Orientation == Orientation.Horizontal &&
+                            point.Children.Count == 4 && point.Children[0] is TextBlock index && Path(index, TextBlock.TextProperty) == "Index" &&
+                            point.Children.OfType<TextBox>().Select(t => Path(t, TextBox.TextProperty)).SequenceEqual(["X", "Y", "Z"]):
+                            Once(point, edits => BmdSoundPoint(point, index, edits));
                             break;
                         case ListBox list when Path(list, ItemsControl.ItemsSourceProperty) is "Keys" or "PreviewLines":
                             Once(list, edits => Selection(list, edits));
                             break;
-                        case TextBlock text when text.Foreground is SolidColorBrush { Color: var color } &&
-                            !BindingOperations.IsDataBound(text, TextBlock.ForegroundProperty) && CscOrWarning(color) is { } token:
-                            Once(text, edits => edits.Resource(text, TextBlock.ForegroundProperty, token));
+                        case TextBlock name when view.GetType().FullName == Csc && Path(name, TextBlock.TextProperty) == "Name" &&
+                            name.DataContext?.GetType().Name == "CurveSeries":
+                            Once(name, edits =>
+                            {
+                                edits.Rebind(name, TextBlock.TextProperty, CscBinding("Name", "Channel"));
+                                edits.Bind(name, FrameworkElement.ToolTipProperty, new Binding("Text") { Source = name });
+                            });
+                            break;
+                        case TextBlock text:
+                            var treeHeading = text.FontWeight >= FontWeights.SemiBold && view.GetType().FullName is Bmd or Csc &&
+                                Path(text, TextBlock.TextProperty) is "Header" or "ElementType" or "KindName" or "DisplayName";
+                            var token = text.Foreground is SolidColorBrush { Color: var color } &&
+                                !BindingOperations.IsDataBound(text, TextBlock.ForegroundProperty) ? CscOrWarning(color) : null;
+                            if (treeHeading || token != null)
+                                Once(text, edits =>
+                                {
+                                    if (treeHeading) edits.Set(text, TextBlock.FontWeightProperty, FontWeights.Normal);
+                                    if (token != null) edits.Resource(text, TextBlock.ForegroundProperty, token);
+                                });
                             break;
                         case StackPanel row when view.GetType().FullName == Csc && row.ToolTip is not null &&
                             Path(row, FrameworkElement.ToolTipProperty) == "ReadOnlyReason":
@@ -141,16 +175,7 @@ internal sealed partial class Batch2EditorStyles
                         Once(panel, edits => CurveKey(panel, edits));
                     foreach (var grid in nodes.OfType<Grid>().Where(grid => grid.DataContext?.GetType().Name == "PropertyRow" &&
                         grid.ColumnDefinitions.Count == 4 && grid.RowDefinitions.Count == 2))
-                        Once(grid, edits =>
-                        {
-                            edits.Set(grid.ColumnDefinitions[0], ColumnDefinition.WidthProperty, new GridLength(108));
-                            edits.Set(grid.ColumnDefinitions[1], ColumnDefinition.MinWidthProperty, 72d);
-                            foreach (var input in grid.Children.OfType<TextBox>())
-                            {
-                                edits.Set(input, FrameworkElement.MinHeightProperty, 24d);
-                                edits.Set(input, FrameworkElement.FocusVisualStyleProperty, theme.KeyboardFocusVisual);
-                            }
-                        });
+                        Once(grid, edits => VfxProperty(grid, edits));
                     break;
                 case Twui:
                     foreach (var pair in nodes.OfType<StackPanel>().Where(panel => panel.Orientation == Orientation.Horizontal &&
@@ -164,6 +189,7 @@ internal sealed partial class Batch2EditorStyles
 
         private void Curve(StackPanel curve, LayoutEdits edits)
         {
+            TranslateVfxLabels(curve, edits);
             edits.Set(curve, FrameworkElement.MarginProperty, new Thickness(2, 5, 0, 8));
             var toolRow = (StackPanel)curve.Children[0];
             var wrapped = new WrapPanel();
@@ -182,60 +208,26 @@ internal sealed partial class Batch2EditorStyles
                     edits.Set(picker, FrameworkElement.MinWidthProperty, 90d);
             }
 
-            var headings = (StackPanel)curve.Children[1];
-            var labels = headings.Children.OfType<TextBlock>().ToArray();
-            var header = AxisColumns(4);
-            edits.Add(headings, header, 0);
-            for (var index = 0; index < 4; index++)
-            {
-                edits.Move(headings, header, labels[index], index);
-                edits.Set(labels[index], FrameworkElement.WidthProperty, double.NaN);
-                edits.Set(labels[index], Grid.ColumnProperty, index);
-            }
-            foreach (var label in labels.Skip(4))
-                edits.Collapse(label);
-            edits.Set(headings, StackPanel.OrientationProperty, Orientation.Vertical);
-            edits.Set(headings, FrameworkElement.MarginProperty, new Thickness(16, 2, 12, 2));
-
-            var plot = curve.Children.OfType<Border>().Single();
-            edits.Resource(plot, Border.BorderBrushProperty, "Appearance.Divider");
-            edits.Resource(plot, Border.BackgroundProperty, "Appearance.Surface.Control");
-            edits.Set(plot, Border.CornerRadiusProperty, new CornerRadius(6));
-        }
-
-        private void CurveKey(StackPanel row, LayoutEdits edits)
-        {
-            var controls = row.Children.OfType<Control>().ToArray();
-            edits.Set(row, StackPanel.OrientationProperty, Orientation.Vertical);
-            var value = AxisColumns(4);
-            value.Margin = new Thickness(0, 1, 0, 2);
-            var tangents = AxisColumns(5);
-            tangents.Margin = new Thickness(0, 0, 0, 3);
-            edits.Add(row, value, 0);
-            edits.Add(row, tangents, 1);
-            var captions = new[] { "TangentInX", "TangentInY", "TangentOutX", "TangentOutY", "KeyFlag" };
-            for (var index = 0; index < controls.Length; index++)
-            {
-                var input = controls[index];
-                var column = index < 4 ? index : index - 4;
-                var line = index < 4 ? value : tangents;
-                edits.Move(row, line, input, column);
-                if (index >= 4 && input is TextBox number)
-                {
-                    Axis(number, Loc(captions[column]), column, edits);
-                    continue;
-                }
-                edits.Set(input, Grid.ColumnProperty, column);
-                edits.Set(input, FrameworkElement.WidthProperty, double.NaN);
-                edits.Set(input, FrameworkElement.MarginProperty, new Thickness(column == 0 ? 0 : 2, 0, 0, 0));
-                edits.Set(input, FrameworkElement.MinHeightProperty, 24d);
-            }
+            edits.Collapse((StackPanel)curve.Children[1]);
+            var mapping = curve.Children.OfType<StackPanel>().Last();
+            var field = mapping.Children.OfType<TextBox>().Single();
+            edits.Set(field, FrameworkElement.MinWidthProperty, 0d);
+            edits.Set(field, FrameworkElement.MinHeightProperty, 26d);
+            var map = new DockPanel();
+            edits.Set(mapping, StackPanel.OrientationProperty, Orientation.Vertical);
+            edits.Add(mapping, map, 0);
+            foreach (var child in mapping.Children.OfType<FrameworkElement>().Skip(1).ToArray())
+                edits.Move(mapping, map, child, map.Children.Count);
+            CurvePlot(curve, edits);
         }
 
         private void Form(StackPanel native, LayoutEdits edits)
         {
             edits.Set(native, FrameworkElement.MarginProperty, new Thickness(0));
             var fields = Nodes(native).ToArray();
+            var bmd = view.GetType().FullName == Bmd;
+            if (bmd) BmdFields(fields, edits);
+            else if (view.GetType().FullName == Csc) CscFields(fields, edits);
             foreach (var pairGrid in fields.OfType<UniformGrid>())
             {
                 var children = pairGrid.Children.OfType<FrameworkElement>().ToArray();
@@ -264,7 +256,9 @@ internal sealed partial class Batch2EditorStyles
                 Input(input, edits);
             foreach (var check in fields.OfType<CheckBox>())
                 edits.Set(check, FrameworkElement.MinHeightProperty, 23d);
+            // AE marks section boundaries with bold text. Group the native fields before styling their headings.
             GroupFields(native, edits, separateConditional: true);
+            edits.RegularHeadings(fields);
         }
 
         private void GroupFields(StackPanel fields, LayoutEdits edits, bool separateConditional)
@@ -304,10 +298,13 @@ internal sealed partial class Batch2EditorStyles
                 {
                     var axes = second == "G" ? new[] { "R", "G", "B" } : ["X", "Y", "Z"];
                     var row = new StackPanel { Margin = new Thickness(0, 0, 0, 3) };
-                    var caption = VectorCaption((TextBox)fields[start + 1]);
-                    if (caption != null)
+                    var first = (TextBox)fields[start + 1];
+                    var caption = VectorCaption(first);
+                    var headingText = view.GetType().FullName == Bmd ? BmdAxisTitle(first, caption) :
+                        caption == "Rotation" ? Loc(caption) + " (°)" : caption == null ? null : Loc(caption);
+                    if (headingText != null)
                     {
-                        var heading = new TextBlock { Text = Loc(caption), Margin = new Thickness(0, 0, 0, 2) };
+                        var heading = new TextBlock { Text = headingText, Margin = new Thickness(0, 0, 0, 2) };
                         heading.SetResourceReference(TextBlock.ForegroundProperty, "Appearance.Muted");
                         row.Children.Add(heading);
                     }
@@ -356,11 +353,11 @@ internal sealed partial class Batch2EditorStyles
             return grid;
         }
 
-        private void ReplaceAxisRow(StackPanel row, TextBox[] inputs, string[] axes, LayoutEdits edits)
+        private void ReplaceAxisRow(StackPanel row, TextBox[] inputs, string[] axes, LayoutEdits edits, int insertAt = 0)
         {
             var columns = AxisColumns(inputs.Length);
             edits.Set(row, StackPanel.OrientationProperty, Orientation.Vertical);
-            edits.Add(row, columns, 0);
+            edits.Add(row, columns, insertAt);
             for (var index = 0; index < inputs.Length; index++)
             {
                 edits.Move(row, columns, inputs[index], index);

@@ -20,7 +20,7 @@ internal sealed class KitbashInspectorTabs
         };
         _items = new[] { "Mesh", "Material", "Animation", "Weighted" }.Select(page => new TabItem
         {
-            Tag = page, Header = KitbashStyles.Loc(page), Style = theme.KitbashTabStyle,
+            Tag = page, Header = KitbashStyles.Loc(page), Style = theme.KitbashTabStyle, FontWeight = FontWeights.Normal,
         }).ToArray();
         foreach (var tab in _items)
             _tabs.Items.Add(tab);

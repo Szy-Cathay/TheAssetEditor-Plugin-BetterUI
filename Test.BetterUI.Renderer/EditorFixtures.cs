@@ -38,6 +38,7 @@ internal sealed partial class EditorFixtures
     public PackFile TextureSample => _files["Texture_Editor"];
     public PackFile PngSample => _files["TexturePng"];
     public PackFile JpegSample => _files["TextureJpeg"];
+    public PackFile SkeletonSample => _files["VisualSkeletonEditor"];
     public PackFile ModelSample => _files["Kitbash_Editor"];
 
     public string Coverage(string id)
@@ -243,6 +244,9 @@ internal sealed partial class EditorFixtures
             throw new InvalidOperationException(vfxError);
     }
 
+    public void LoadSkeletonReference(EditorHostBase editor) =>
+        _scopes.GetRequiredService<SceneObjectEditor>(editor).SetMesh(editor.SceneObjects[0].Data, ModelSample, updateSkeleton: false);
+
     public void LoadBatch(EditorInfo info, EditorHostBase editor)
     {
         var camera = _scopes.GetRequiredService<ArcBallCamera>(editor);
@@ -327,7 +331,7 @@ internal sealed partial class EditorFixtures
     }
 
 
-    private static FilterCollection<IAnimationPackFile> AnimationPackItems(IEditorInterface editor) =>
+    internal static FilterCollection<IAnimationPackFile> AnimationPackItems(IEditorInterface editor) =>
         (FilterCollection<IAnimationPackFile>)editor.GetType().GetProperty("AnimationPackItems")!.GetValue(editor)!;
 
     internal static void Execute(IEditorInterface editor, string property)

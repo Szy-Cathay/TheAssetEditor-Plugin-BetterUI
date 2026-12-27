@@ -20,7 +20,7 @@ internal sealed class KitbashAnimationPlayer(ThemeStyles theme, LayoutEdits edit
 
         edits.Set(player.RowDefinitions[0], RowDefinition.HeightProperty, new GridLength(26));
         edits.Set(player.RowDefinitions[1], RowDefinition.HeightProperty, GridLength.Auto);
-        edits.Set(bar, Control.TemplateProperty, theme.KitbashTemplate("AnimationBar"));
+        edits.Set(bar, Control.TemplateProperty, theme.KitbashTemplate("KitbashAnimationBar"));
         edits.Set(bar, FrameworkElement.NameProperty, "AppearanceKitbashAnimationBar");
         edits.Set(bar, FrameworkElement.MarginProperty, new Thickness(0));
         edits.Set(bar, FrameworkElement.MinHeightProperty, 0d);

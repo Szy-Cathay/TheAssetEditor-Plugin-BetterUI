@@ -21,7 +21,7 @@ internal sealed partial class RenderRun
     [
         ("SuperView_Editor", [("SuperView-MetaTab", 1, true), ("SuperView-SceneTab", 0, false), ("EditorHost-PlayerExpanded", 1, true)]),
         ("AnimationKeyFrame_Editor", [("Keyframe-PoseTab", 1, true), ("Keyframe-ReuseTab", 2, false), ("Keyframe-SceneTab", 0, false)]),
-        ("VisualSkeletonEditor", [("Skeleton-Main", -1, true)]),
+        ("VisualSkeletonEditor", [("Skeleton-Main", 1, true)]),
         ("MountTool_Editor", [("Rider-WorkTab", 1, true), ("Rider-SceneTab", 0, false)]),
         ("AnimationRetarget_Editor", [("Retarget-SettingsTab", 1, false), ("Retarget-BonesTab", 2, false), ("Retarget-SceneTab", 0, false)]),
     ];
@@ -44,7 +44,8 @@ internal sealed partial class RenderRun
             {
                 foreach (var (name, page, light) in views)
                 {
-                    if (theme == "light" && !light)
+                    if (theme == "light" && !light && !(id == "AnimationRetarget_Editor" && filter == "Retarget") &&
+                        !(id == "SuperView_Editor" && filter == "SuperView"))
                         continue;
                     Capture(theme, name, info.View.FullName!, _ =>
                     {
@@ -54,6 +55,12 @@ internal sealed partial class RenderRun
                                 SetEnabled(false);
                             model = (EditorHostBase)manager.Create(info.Id);
                             CaptureSurface.Pump();
+                            if (id == "SuperView_Editor" && filter == "SuperView")
+                            {
+                                if (theme == "dark") SetEnabled(true);
+                                CheckSuperScene(theme, VisibleView("EditorHostView"), model, "cn", empty: true);
+                                if (theme == "dark") SetEnabled(false);
+                            }
                             _fixtures.LoadBatch(info, model);
                             CaptureSurface.Pump();
                             if (id == "SuperView_Editor")
@@ -94,6 +101,12 @@ internal sealed partial class RenderRun
                             Named<Expander>(host, "AppearanceSuperViewEffects").SetCurrentValue(Expander.IsExpandedProperty, true);
                         if (name == "Skeleton-Main")
                             SelectRootBone(host);
+                        if (filter == "Skeleton" && name == "Skeleton-Main")
+                            CheckSkeletonFixture(theme, host, model);
+                        if (filter != null && name == "Keyframe-PoseTab")
+                            CheckKeyframe(theme, host);
+                        if (filter != null && name == "Rider-WorkTab")
+                            CheckRider(theme, host);
                         var player = Named<ToggleButton>(host, "AppearanceEditorHostAnimationBar");
                         var expand = name == "EditorHost-PlayerExpanded";
                         if (model.Player.IsEnabled.Value != expand)
@@ -127,11 +140,28 @@ internal sealed partial class RenderRun
                         .SingleOrDefault(item => item.Name == "AppearanceAnimationTabs")?.SelectedIndex;
                     model.Player.IsEnabled.Value = false;
                     SetEnabled(false);
+                    CheckBoneRendererScope(VisibleView("EditorHostView"), false);
+                    if (id == "AnimationRetarget_Editor") CheckRetargetRestored(VisibleView("EditorHostView"));
                     _nativeChecks.Add(new NativeLayoutResult(theme, id, snapshot.Check(_main)));
                     SetEnabled(true);
                     if (page is int expected && Named<TabControl>(VisibleView("EditorHostView"), "AppearanceAnimationTabs").SelectedIndex != expected)
                         _runtimeChecks.Add(new NativeLayoutResult(theme, id, ["The workflow tab was not remembered for the same editor."]));
+                    if (id == "VisualSkeletonEditor" && filter == "Skeleton")
+                        CheckSkeletonDrawing(VisibleView("EditorHostView"), model);
+                    if (theme == "dark" && filter == null && id != "VisualSkeletonEditor")
+                    {
+                        if (id == "AnimationKeyFrame_Editor")
+                        {
+                            model.GetType().GetMethod("EnterSelectMode")!.Invoke(model, null);
+                            CaptureSurface.Pump();
+                        }
+                        CheckSharedSkeleton(VisibleView("EditorHostView"), id);
+                    }
                 }
+                if (model != null && id == "SuperView_Editor" && filter == "SuperView")
+                    CheckSuperView(theme, VisibleView("EditorHostView"), model);
+                if (model != null && id == "AnimationRetarget_Editor" && filter == "Retarget")
+                    CheckRetarget(theme, VisibleView("EditorHostView"), model);
             }
             finally
             {
@@ -141,6 +171,51 @@ internal sealed partial class RenderRun
                         saveable.HasUnsavedChanges = false;
                     manager.CloseTool(model);
                     CaptureSurface.Pump();
+                }
+            }
+            if (theme == "dark" && ((id == "MountTool_Editor" && filter == "Rider") ||
+                                    (id == "VisualSkeletonEditor" && filter == "Skeleton") ||
+                                    (id == "SuperView_Editor" && filter == "SuperView") ||
+                                    (id == "AnimationRetarget_Editor" && filter == "Retarget")))
+            {
+                // AE resolves XAML labels on creation. Reopen the isolated editor in each language.
+                foreach (var language in new[] { "en", "fr" })
+                {
+                    _language.LoadLanguage(language);
+                    var localized = (EditorHostBase)manager.Create(info.Id);
+                    try
+                    {
+                        CaptureSurface.Pump();
+                        var localizedHost = VisibleView("EditorHostView");
+                        if (id == "SuperView_Editor")
+                        {
+                            _fixtures.LoadBatch(info, localized);
+                            CaptureSurface.Pump();
+                            SelectNativeMetadata();
+                            CheckSuperView(theme, localizedHost, localized, language);
+                        }
+                        else if (id == "AnimationRetarget_Editor")
+                        {
+                            _fixtures.LoadBatch(info, localized);
+                            CaptureSurface.Pump();
+                            CheckRetarget(theme, localizedHost, localized, language);
+                        }
+                        else if (id == "VisualSkeletonEditor")
+                        {
+                            _fixtures.LoadBatch(info, localized);
+                            CaptureSurface.Pump();
+                            SelectRootBone(localizedHost);
+                            CheckSkeletonFixture(theme, localizedHost, localized, language);
+                        }
+                        else
+                            CheckRider(theme, localizedHost, language);
+                    }
+                    finally
+                    {
+                        manager.CloseTool(localized);
+                        _language.LoadLanguage("cn");
+                        CaptureSurface.Pump();
+                    }
                 }
             }
         }
@@ -170,13 +245,14 @@ internal sealed partial class RenderRun
     private void CheckAnimationEditor(string id)
     {
         var host = VisibleView("EditorHostView");
+        CheckBoneRendererScope(host, true);
         var grid = (Grid)host.Content;
         var splitter = grid.Children.OfType<GridSplitter>().Single(item => Grid.GetColumn(item) == 1);
-        var frame = Named<Border>(_main, "AppearanceWorkspaceAccentFrame");
+        var frame = Named<Border>(_main, "AppearanceWorkspaceSurfaceBounds");
         var sidebar = Named<Border>(host, "AppearanceEditorHostSidebarCard");
         var issues = new List<string>();
-        if (Math.Abs(splitter.ActualWidth - 7) > 0.5 || frame.BorderThickness != new Thickness(1) ||
-            Math.Abs(BoundsInMain(frame).Right - BoundsInMain(splitter).Left) > 1 ||
+        if (Math.Abs(splitter.ActualWidth - 7) > 0.5 || frame.BorderThickness != default ||
+            Math.Abs(BoundsInMain(frame).Right - BoundsInMain(sidebar).Right - 10) > 1 ||
             Math.Abs(BoundsInMain(sidebar).Left - BoundsInMain(splitter).Right) > 1 ||
             sidebar.CornerRadius != new CornerRadius(8) || splitter.Template.FindName("DividerLine", splitter) != null ||
             grid.Children.OfType<Menu>().Single().ActualHeight != 24 ||
@@ -187,8 +263,8 @@ internal sealed partial class RenderRun
         var nativeNodes = CaptureSurface.Elements(host).ToArray();
         var expectedTabs = id switch
         {
-            "VisualSkeletonEditor" => 0,
-            "AnimationKeyFrame_Editor" or "AnimationRetarget_Editor" => 3,
+            "VisualSkeletonEditor" => 3,
+            "AnimationKeyFrame_Editor" or "AnimationRetarget_Editor" or "MountTool_Editor" => 3,
             _ => 2,
         };
         var workflows = nativeNodes.OfType<TabControl>().SingleOrDefault(item => item.Name == "AppearanceAnimationTabs");
@@ -201,7 +277,7 @@ internal sealed partial class RenderRun
             issues.Add("The action footer is not visible.");
         if (id == "VisualSkeletonEditor" &&
             (Named<Expander>(host, "AppearanceSelectedBone").IsExpanded != true ||
-             Named<Expander>(host, "AppearanceSkeletonSettings").IsExpanded != false ||
+             nativeNodes.Any(node => node.Name == "AppearanceSkeletonSettings" && node.IsVisible) ||
              nativeNodes.OfType<ListView>().Any(list => list.IsVisible &&
                  BindingOperations.GetBinding(list, ItemsControl.ItemsSourceProperty)?.Path.Path == "SceneObjects")))
             issues.Add("Skeleton default expansion or empty scene state is wrong.");
@@ -209,7 +285,7 @@ internal sealed partial class RenderRun
             issues.Add("The current frame strip is not persistent.");
         if (id == "MountTool_Editor")
         {
-            var modes = nativeNodes.OfType<TabControl>().Single(item => item.Items.Count == 3);
+            var modes = nativeNodes.OfType<TabControl>().Single(item => item != workflows && item.Items.Count == 3);
             var nativeMode = modes.GetBindingExpression(Selector.SelectedIndexProperty);
             if (nativeMode?.ParentBinding.Mode != BindingMode.TwoWay || !SingleRow(modes))
                 issues.Add("The native rider modes lost their TwoWay selection or single-row tabs.");
@@ -259,18 +335,18 @@ internal sealed partial class RenderRun
                     item.Name is "AppearanceSplitterLeftEdge" or "AppearanceSplitterRightEdge").ToArray();
                 var hover = edges.SelectMany(SplitterFills).ToArray();
                 var issues = new List<string>();
-                if (!splitter.IsMouseOver || hover.Length != 2 ||
+                if (!splitter.IsMouseOver || hover.Length != 1 ||
                     hover.Any(stroke => stroke.Geometry.Bounds.Width is < 6 or > 9 ||
                         !UsesSplitterColor(stroke, _main.FindResource("Appearance.SplitterEdgeHover"))))
-                    issues.Add($"The animation gutter rendered {hover.Length} curved hover fills instead of two.");
+                    issues.Add($"The floating sidebar rendered {hover.Length} hover fills instead of one.");
                 var bounds = BoundsInMain(sidebar);
                 Save("EditorHostSplitterHover", new Rect(bounds.X - 58, bounds.Y - 3, 175, bounds.Height + 6));
                 var draggingKey = (DependencyPropertyKey)typeof(Thumb)
                     .GetField("IsDraggingPropertyKey", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
                 splitter.SetValue(draggingKey, true);
                 _main.UpdateLayout();
-                if (edges.SelectMany(SplitterFills).Count(stroke => UsesSplitterColor(stroke, _main.FindResource("Appearance.Focus"))) != 2)
-                    issues.Add("Both animation gutter edges must use the drag brush.");
+                if (edges.SelectMany(SplitterFills).Count(stroke => UsesSplitterColor(stroke, _main.FindResource("Appearance.Focus"))) != 1)
+                    issues.Add("The floating sidebar edge must use the drag brush.");
                 splitter.SetValue(draggingKey, false);
                 OffscreenInput.MoveTo((TabControl)_main.FindName("EditorsTabControl"));
                 _main.UpdateLayout();
@@ -307,11 +383,15 @@ internal sealed partial class RenderRun
                 { BorderThickness: var stroke, CornerRadius.TopLeft: 4 } selection || stroke != default ||
             !Equals(selection.Background, host.FindResource("Appearance.Selected")) ||
             !Equals(entry.Foreground, host.FindResource("Appearance.Text")) ||
-            entry.Template.FindName("AppearanceMetadataSelectionPill", entry) is not Border { Width: 3, IsVisible: true } ||
+            entry.Template.FindName("AppearanceMetadataSelectionPill", entry) != null || selection.Margin.Top < 1 ||
+            selection.Margin.Bottom < 1 ||
             BindingOperations.GetBinding(entry, ListViewItem.IsSelectedProperty)?.Mode != BindingMode.TwoWay ||
             entry.DataContext?.GetType().GetProperty("DisplayName")?.GetValue(entry.DataContext)?.ToString()?.StartsWith("EFFECT_12") != true)
-            issues.Add("The native EFFECT_12 selection did not keep its TwoWay binding and borderless accent pill.");
+            issues.Add("The native EFFECT_12 selection lost its binding, spacing or borderless selection.");
 
+        var visibleList = LayoutAudit.VisibleBounds(entries, _main);
+        if (visibleList.Height < 75 || entry == null || LayoutAudit.VisibleBounds(entry, _main).Height < 24)
+            issues.Add($"Metadata selection is clipped with preview expanded ({visibleList.Height:0} high).");
         var outer = Named<Border>(host, "AppearanceEditorHostSidebarCard");
         var nativeScroll = CaptureSurface.Elements(attributes).OfType<ScrollViewer>().First();
         var invalidField = CaptureSurface.Elements(attributes).OfType<TextBox>().FirstOrDefault(item =>
@@ -354,8 +434,7 @@ internal sealed partial class RenderRun
         var host = VisibleView("EditorHostView");
         var scroll = Named<ScrollViewer>(host, "AppearanceSkeletonBody");
         var card = Named<Border>(host, "AppearanceSkeletonTree");
-        var section = Named<Expander>(host, "AppearanceSkeletonSettings");
-        var assets = Named<Border>(host, "AppearanceSkeletonAssets");
+        var tabs = Named<TabControl>(host, "AppearanceAnimationTabs");
         var selected = Named<Expander>(host, "AppearanceSelectedBone");
         var root = CaptureSurface.Elements(card).OfType<TreeViewItem>().FirstOrDefault(item => item.IsSelected);
         var checks = new List<string>();
@@ -366,37 +445,43 @@ internal sealed partial class RenderRun
 
         var bounds = BoundsInMain(Named<Border>(host, "AppearanceEditorHostSidebarCard"));
         var collapsed = scroll.ComputedVerticalScrollBarVisibility;
-        var collapsedWidths = new[] { assets.ActualWidth, card.ActualWidth, selected.ActualWidth, section.ActualWidth };
+        var widths = new[] { card.ActualWidth, selected.ActualWidth };
+        if (root == null || card.ActualHeight < 260 || SelectionWidth(root) < card.ActualWidth - 48)
+            checks.Add("Skeleton tree is too small or the selected row does not fill the tree.");
         if (theme == "dark")
-        {
-            Save("SkeletonSettingsCollapsed", bounds);
-            var treeBounds = BoundsInMain(card);
-            Save("SkeletonSelectedBoneTree", new Rect(treeBounds.X, treeBounds.Y, treeBounds.Width, Math.Min(228, treeBounds.Height)));
-        }
+            Save("SkeletonSelectedBoneTree", BoundsInMain(card));
 
-        section.SetCurrentValue(Expander.IsExpandedProperty, true);
+        scroll.MaxHeight = 240;
         CaptureSurface.Pump();
-        var expandedWidths = new[] { assets.ActualWidth, card.ActualWidth, selected.ActualWidth, section.ActualWidth };
-        var delta = collapsedWidths.Zip(expandedWidths).Max(values => Math.Abs(values.First - values.Second));
+        var delta = Math.Max(Math.Abs(widths[0] - card.ActualWidth), Math.Abs(widths[1] - selected.ActualWidth));
         _skeletonWidthDeltas.Add(theme, delta);
         checks.AddRange(LayoutAudit.SkeletonScrollWidth(collapsed, scroll.ComputedVerticalScrollBarVisibility, delta));
-        if (theme == "dark")
-        {
-            scroll.ScrollToBottom();
-            CaptureSurface.Pump();
-            Save("SkeletonSettingsExpanded", bounds);
-        }
-        section.SetCurrentValue(Expander.IsExpandedProperty, false);
-        scroll.ScrollToTop();
+        scroll.ClearValue(FrameworkElement.MaxHeightProperty);
         CaptureSurface.Pump();
+        foreach (var page in new[] { 0, 2, 1 })
+        {
+            tabs.SelectedIndex = page;
+            CaptureSurface.Pump();
+            if (page == 0 && Named<Border>(host, "AppearanceSkeletonAssets").ActualWidth != widths[0])
+                checks.Add("Scene and editing cards have different widths.");
+            if (page == 2 && CaptureSurface.Elements(Named<ScrollViewer>(host, "AppearanceSkeletonSettings"))
+                    .OfType<CheckBox>().Count(c => c.IsVisible) != 3)
+                checks.Add("Skeleton settings lost a native option.");
+            if (theme == "dark" && page != 1)
+                Save(page == 0 ? "SkeletonScene" : "SkeletonSettings", bounds);
+        }
+
+        static double SelectionWidth(TreeViewItem root) =>
+            (root.Template.FindName("AppearanceSkeletonBoneSelection", root) as Border)?.ActualWidth ?? 0;
+
         _runtimeChecks.Add(new NativeLayoutResult(theme, "Skeleton settings fixed-width and themed bone selection", checks.ToArray()));
     }
 
     private void CaptureRiderReset(string theme)
     {
         var host = VisibleView("EditorHostView");
-        var scroll = Named<ScrollViewer>(host, "AppearanceRiderBody");
-        scroll.ScrollToBottom();
+        var workflow = Named<TabControl>(host, "AppearanceAnimationTabs");
+        workflow.SelectedIndex = 2;
         CaptureSurface.Pump();
         var reset = Named<Button>(host, "AppearanceRiderReset");
         var preview = VisibleView("VisualisationHelperSubView");
@@ -409,7 +494,7 @@ internal sealed partial class RenderRun
         bounds.Union(BoundsInMain(reset));
         bounds.Inflate(5, 5);
         Save("RiderResetButton", bounds, theme);
-        scroll.ScrollToTop();
+        workflow.SelectedIndex = 1;
         CaptureSurface.Pump();
         _runtimeChecks.Add(new NativeLayoutResult(theme, "Rider reset and preview action metrics",
             valid ? [] : [$"Reset {reset.ActualHeight:F1} DIP and preview {copy.ActualHeight:F1} DIP do not match."]));

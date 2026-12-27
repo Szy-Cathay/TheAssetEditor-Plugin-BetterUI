@@ -21,7 +21,11 @@ internal static class OffscreenInput
     private static readonly RoutedEvent PreviewInputReport = (RoutedEvent)typeof(InputManager)
         .GetField("PreviewInputReportEvent", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
 
-    public static void Click(FrameworkElement element, double? x = null)
+    public static void Click(FrameworkElement element, double? x = null) => ClickButton(element, x, 1);
+
+    public static void RightClick(FrameworkElement element) => ClickButton(element, null, 2);
+
+    private static void ClickButton(FrameworkElement element, double? x, int button)
     {
         var source = Source(element);
         var client = ClientPoint(element, source, x);
@@ -31,28 +35,31 @@ internal static class OffscreenInput
         var state = new byte[256];
         if (!GetKeyboardState(state))
             throw new InvalidOperationException("Cannot read the test thread's keyboard state.");
-        var original = state[1];
+        var original = state[button];
         try
         {
-            state[1] = (byte)(original | 0x80);
+            state[button] = (byte)(original | 0x80);
             SetKeyboardState(state);
-            ReportMouse(source, client, "Button1Press");
-            state[1] = (byte)(original & 0x7F);
+            ReportMouse(source, client, $"Button{button}Press");
+            state[button] = (byte)(original & 0x7F);
             SetKeyboardState(state);
-            ReportMouse(source, client, "Button1Release");
+            ReportMouse(source, client, $"Button{button}Release");
         }
         finally
         {
-            state[1] = original;
+            state[button] = original;
             SetKeyboardState(state);
         }
 
     }
 
-    public static void MoveTo(FrameworkElement element)
+    public static void MoveTo(FrameworkElement element) =>
+        MoveTo(element, new Point(element.ActualWidth / 2, element.ActualHeight / 2));
+
+    public static void MoveTo(FrameworkElement element, Point local)
     {
         var source = Source(element);
-        var point = element.TranslatePoint(new Point(element.ActualWidth / 2, element.ActualHeight / 2), (UIElement)source.RootVisual);
+        var point = element.TranslatePoint(local, (UIElement)source.RootVisual);
         ReportMouse(source, source.CompositionTarget!.TransformToDevice.Transform(point), "Activate, AbsoluteMove");
         if (!element.IsMouseOver && ((UIElement)source.RootVisual).InputHitTest(point) is UIElement hit &&
             (ReferenceEquals(hit, element) || hit.IsDescendantOf(element)))

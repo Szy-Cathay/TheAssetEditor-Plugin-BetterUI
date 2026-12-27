@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Media;
+using Editors.Appearance.Settings;
 using Material.Icons;
 using Shared.Ui.BaseDialogs;
 
@@ -23,81 +24,140 @@ internal sealed partial class Batch2EditorStyles
             var sidebar = cinematic ? main.Children.OfType<Grid>().Single(grid => Grid.GetColumn(grid) == 2) : BmdSidebar(main);
             var groups = sidebar.Children.OfType<GroupBox>().ToArray();
             var tree = (TreeView)groups[0].Content;
+            if (cinematic && tree.Name == "ComponentTree")
+                EditorContextMenus.CinematicTree(tree, _layout);
             _details = (ScrollViewer)groups[1].Content;
             _layout.Set(_details, FrameworkElement.NameProperty, "AppearanceVisualDetailsScroll");
             _layout.Set(_details, FrameworkElement.MaxHeightProperty, double.PositiveInfinity);
             Scroll(_details, _layout, new Thickness(8, 7, 12, 7));
             Selection(tree, _layout);
-            _layout.Set(main.ColumnDefinitions[0], ColumnDefinition.MinWidthProperty, (cinematic ? 244d : 140d) + ToolRailWidth);
+            _layout.Set(main.ColumnDefinitions[0], ColumnDefinition.MinWidthProperty, cinematic ? 240d : 140d);
             _layout.Set(main.ColumnDefinitions[2], ColumnDefinition.MinWidthProperty, 280d);
             _layout.Set(main.ColumnDefinitions[2], ColumnDefinition.WidthProperty, new GridLength(cinematic ? 342 : 328));
             _layout.Set(sidebar.RowDefinitions[0], RowDefinition.HeightProperty, new GridLength(cinematic ? 0.38 : 0.32, GridUnitType.Star));
             _layout.Set(sidebar.RowDefinitions[2], RowDefinition.HeightProperty, new GridLength(cinematic ? 0.62 : 0.68, GridUnitType.Star));
             _layout.Set(sidebar.RowDefinitions[0], RowDefinition.MinHeightProperty, 72d);
             _layout.Set(sidebar.RowDefinitions[2], RowDefinition.MinHeightProperty, 94d);
-            var scene = new DockPanel();
-            Grid.SetRowSpan(scene, Grid.GetRowSpan(viewport));
-            _layout.Add(main, scene, main.Children.IndexOf(viewport));
-            _layout.Move(root, scene, toolbar, 0);
-            _layout.Set(toolbar, DockPanel.DockProperty, Dock.Top);
-            ToolbarRule(scene, 1);
-            var stage = SceneToolRail(toolbar, cinematic);
-            _layout.Add(scene, stage, 2);
-            _layout.Move(main, stage, viewport, 2);
-            _layout.Set(viewport, Grid.ColumnProperty, 1);
-            Toolbar(toolbar);
-            var preview = Card(main, scene, "AppearanceVisualWorkspace", workspace: true);
-            var sidebarCard = Card(main, sidebar, "AppearanceVisualSidebar");
-            if (cinematic && groups[0].Header is string description)
-            {
-                _layout.Set(groups[0], HeaderedContentControl.HeaderProperty, new global::Shared.Ui.Common.LocExtension("BmdEditor.Components").ProvideValue(null!));
-                _layout.Set(groups[0], FrameworkElement.ToolTipProperty, description);
-            }
             Section(groups[0], "AppearanceVisualTreeSection");
             Section(groups[1], "AppearanceVisualDetailsSection");
             _layout.Set(tree, FrameworkElement.MarginProperty, new Thickness(6, 4, 6, 3));
+
+            // Keep the camera mask and the D3D image together behind every floating panel.
+            _layout.Move(main, root, viewport, 0);
+            var bottom = SceneBottom(root, cinematic, out var timelineSplitter);
+            var overlay = new SceneOverlay(root, viewport, 1, cinematic ? "Csc" : "Bmd", theme, _layout);
+            AccentWorkspace = new Workspace(Card((Grid)root.Parent, root, "AppearanceVisualWorkspace", workspace: true));
+            _layout.Set(main, FrameworkElement.MarginProperty, new Thickness(10, 10, 10, 0));
             var vertical = main.Children.OfType<GridSplitter>().Single();
-            Gutter(main, vertical, false, [], [sidebarCard]);
             var horizontal = sidebar.Children.OfType<GridSplitter>().Single();
+            var sidebarFrame = Card(main, sidebar, "AppearanceVisualSidebar");
+            sidebarFrame.Background = null;
+            sidebarFrame.BorderThickness = default;
+            sidebarFrame.Margin = new Thickness(0, 0, 0, SceneOverlay.Axis);
+            Gutter(main, vertical, false, [], [sidebarFrame]);
+            vertical.SetCurrentValue(FrameworkElement.MarginProperty, sidebarFrame.Margin);
             Gutter(sidebar, horizontal, true, [], []);
-            SidebarDivider(sidebar, horizontal);
-            AccentWorkspace = new Workspace(preview, vertical, cinematic ? CscTimeline(root, main, sidebarCard) : null);
-        }
+            var treeCard = Card(sidebar, groups[0], "AppearanceVisualTreeCard");
+            var detailsCard = Card(sidebar, groups[1], "AppearanceVisualDetailsCard");
+            new SplitterEdge(sidebar, detailsCard, left: true, _layout, horizontal: true, followCard: true).Splitter = horizontal;
 
-        private const double ToolRailWidth = 39;
-
-        private Grid SceneToolRail(ToolBar toolbar, bool cinematic)
-        {
-            var stage = new Grid();
-            stage.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ToolRailWidth) });
-            stage.ColumnDefinitions.Add(new ColumnDefinition());
-            var rail = new ToolBarTray { Name = "AppearanceVisualToolRail", Orientation = Orientation.Vertical, IsLocked = true };
-            rail.SetResourceReference(ToolBarTray.BackgroundProperty, "Appearance.Surface.Panel");
-            var band = new ToolBar();
-            rail.ToolBars.Add(band);
-            stage.Children.Add(rail);
-            var divider = new Border
-            {
-                Name = "AppearanceVisualToolRailDivider", Width = 1, HorizontalAlignment = HorizontalAlignment.Right,
-                IsHitTestVisible = false, SnapsToDevicePixels = true,
-            };
-            divider.SetResourceReference(Border.BackgroundProperty, "Appearance.Divider");
-            stage.Children.Add(divider);
-
-            var actions = toolbar.Items.OfType<Button>().ToArray();
-            var separators = toolbar.Items.OfType<Separator>().ToArray();
+            if (cinematic)
+                CscLayout(root, main, tree, groups, toolbar);
+            else
+                BmdLayout(root, main, tree, groups, toolbar, bottom, _details);
+            var rail = SceneToolRail(toolbar, cinematic);
+            SceneGizmo(rail.ToolBars.Single());
             if (cinematic)
             {
-                _layout.RemoveItem(toolbar, separators[1]);
-                var undo = actions.Single(button => Command(button) == null && Path(button, UIElement.IsEnabledProperty) == "CanUndo");
-                _layout.InsertItem(toolbar, new Separator(), toolbar.Items.IndexOf(undo));
+                var camera = rail.ToolBars.Single().Items.OfType<Button>().Single(b => Command(b) == "LookThroughCameraCommand");
+                _layout.Bind(camera, FrameworkElement.TagProperty, CscBinding("IsLookingThroughCamera", "Camera"));
             }
-            else
+            Toolbar(toolbar);
+            FloatToolbar(root, main, toolbar, overlay, new Thickness(0));
+            var railCard = SceneOverlay.PanelCard("AppearanceSceneRail");
+            railCard.Child = rail;
+            railCard.HorizontalAlignment = HorizontalAlignment.Left;
+            railCard.VerticalAlignment = VerticalAlignment.Top;
+            railCard.Margin = new Thickness(0, 46, 0, 54);
+            railCard.Padding = new Thickness(0, 0, 0, KitbashPanelHandles.EndInset);
+            Grid.SetRowSpan(railCard, 3);
+            _layout.Add(main, railCard, main.Children.Count);
+            overlay.Handles.Add(KitbashPanel.Rail, railCard);
+            void Pane(Border card, bool hide)
             {
-                _layout.RemoveItem(toolbar, separators[3]);
+                card.Visibility = hide ? Visibility.Hidden : Visibility.Visible;
+                horizontal.Visibility = treeCard.Visibility == Visibility.Visible && detailsCard.Visibility == Visibility.Visible
+                    ? Visibility.Visible : Visibility.Hidden;
+                vertical.Visibility = treeCard.Visibility == Visibility.Visible || detailsCard.Visibility == Visibility.Visible
+                    ? Visibility.Visible : Visibility.Hidden;
+            }
+            _layout.OnRestore(() =>
+            {
+                horizontal.Visibility = Visibility.Visible;
+                vertical.Visibility = Visibility.Visible;
+            });
+            overlay.Handles.Add(KitbashPanel.Tree, treeCard, hide => Pane(treeCard, hide));
+            // The CSC scene root is editable too. Auto-hiding never changes the user's manual fold setting.
+            object? SelectionTarget() => cinematic
+                ? ((Grid)_details.Content).Children.OfType<StackPanel>().FirstOrDefault(p => p.Visibility == Visibility.Visible)?.DataContext
+                : ((ContentControl)_details.Content).Content;
+            var selected = SelectionTarget();
+            var foldedDetails = false;
+            void SelectionChanged(object? sender, EventArgs e)
+            {
+                var next = SelectionTarget();
+                if (ReferenceEquals(selected, next)) return;
+                selected = next;
+                _details.ScrollToTop();
+                Pane(detailsCard, foldedDetails || selected == null);
+            }
+            view.LayoutUpdated += SelectionChanged;
+            _layout.OnRestore(() => view.LayoutUpdated -= SelectionChanged);
+            overlay.Handles.Add(KitbashPanel.Details, detailsCard, hide =>
+            {
+                foldedDetails = hide;
+                Pane(detailsCard, hide || selected == null);
+            });
+            if (cinematic)
+            {
+                overlay.Handles.Available = part => part is KitbashPanel.Axis or KitbashPanel.Stats ||
+                    main.Visibility == Visibility.Visible && (part != KitbashPanel.Details || selected != null);
+                CscTimeline(root, main, bottom, timelineSplitter!, overlay);
+                return;
+            }
+            overlay.Handles.Add(KitbashPanel.Status, bottom, hide =>
+            {
+                if (hide) bottom.Visibility = Visibility.Collapsed;
+                else bottom.SetBinding(UIElement.VisibilityProperty, BmdBinding("BmdFile", "Loaded"));
+            });
+        }
+
+        private void FloatToolbar(Panel source, Grid stage, ToolBar bar, SceneOverlay overlay, Thickness margin)
+        {
+            var card = SceneOverlay.PanelCard("AppearanceSceneTools");
+            card.HorizontalAlignment = HorizontalAlignment.Left;
+            card.VerticalAlignment = VerticalAlignment.Top;
+            card.MinHeight = 36;
+            card.Padding = new Thickness(0, 0, KitbashPanelHandles.EndInset, 0);
+            card.Margin = margin;
+            Grid.SetRowSpan(card, Math.Max(1, stage.RowDefinitions.Count));
+            _layout.Add(stage, card, stage.Children.Count);
+            _layout.MoveToChild(source, card, bar);
+            overlay.Handles.Add(KitbashPanel.Tools, card);
+        }
+
+        private ToolBarTray SceneToolRail(ToolBar toolbar, bool cinematic)
+        {
+            var rail = new ToolBarTray { Name = "AppearanceVisualToolRail", Orientation = Orientation.Vertical,
+                IsLocked = true, Width = 39, Background = Brushes.Transparent };
+            var band = new ToolBar();
+            rail.ToolBars.Add(band);
+
+            var actions = toolbar.Items.OfType<Button>().ToArray();
+            if (!cinematic)
+            {
                 var saveIndex = toolbar.Items.IndexOf(actions.Single(button => Command(button) == "SaveCommand"));
                 _layout.MoveItem(toolbar, toolbar, actions.Single(button => Command(button) == "ExportCommand"), saveIndex + 1);
-                _layout.MoveItem(toolbar, toolbar, separators[1], saveIndex + 2);
             }
             Move("GizmoOffCommand", MaterialIconKind.CursorDefaultOutline);
             Move("GizmoTranslateCommand", MaterialIconKind.ArrowAll);
@@ -105,13 +165,12 @@ internal sealed partial class Batch2EditorStyles
             Move("GizmoScaleCommand", MaterialIconKind.ArrowExpand);
             if (cinematic)
             {
-                _layout.MoveItem(toolbar, band, separators[2], band.Items.Count);
                 Move("FocusSelectedCommand", MaterialIconKind.Crosshairs);
                 Move("LookThroughCameraCommand", MaterialIconKind.CameraOutline);
                 Move("ResetViewCommand", MaterialIconKind.Restore);
             }
             ToolBand(band, vertical: true);
-            return stage;
+            return rail;
 
             void Move(string command, MaterialIconKind icon)
             {
@@ -138,27 +197,22 @@ internal sealed partial class Batch2EditorStyles
             return sidebar;
         }
 
-        private void SidebarDivider(Grid sidebar, GridSplitter splitter)
+        private Border SceneBottom(Grid root, bool cinematic, out GridSplitter? splitter)
         {
-            var divider = new Border
+            var status = root.Children.OfType<StatusBar>().Single();
+            var bottom = SceneOverlay.PanelCard(cinematic ? "AppearanceCscTimeline" : "AppearanceBmdStatus");
+            bottom.Margin = new Thickness(10, 0, 10, 10);
+            bottom.Padding = new Thickness(KitbashPanelHandles.EndInset, 0, 4, 0);
+            bottom.MinHeight = 30;
+            SceneOverlay.Round(bottom, _layout);
+            Grid.SetRow(bottom, cinematic ? 3 : 2);
+            _layout.Add(root, bottom, root.Children.Count);
+            splitter = null;
+            if (!cinematic)
             {
-                Name = "AppearanceVisualSectionDivider", Height = 1, VerticalAlignment = VerticalAlignment.Bottom,
-                IsHitTestVisible = false, SnapsToDevicePixels = true,
-            };
-            var style = new Style(typeof(Border));
-            style.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension("Appearance.Divider")));
-            foreach (var (property, token) in new[] { (nameof(Thumb.IsMouseOver), "Appearance.SplitterEdgeHover"), (nameof(Thumb.IsDragging), "Appearance.Focus") })
-            {
-                var trigger = new DataTrigger { Binding = new Binding(property) { Source = splitter }, Value = true };
-                trigger.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension(token)));
-                style.Triggers.Add(trigger);
+                _layout.MoveToChild(root, bottom, status);
+                return bottom;
             }
-            divider.Style = style;
-            _layout.Add(sidebar, divider, sidebar.Children.Count);
-        }
-
-        private GridSplitter CscTimeline(Grid root, Grid main, Border sidebar)
-        {
             if (_details?.Content is Grid details)
                 foreach (var panel in details.Children.OfType<StackPanel>())
                     _layout.RemoveResource(panel.Resources, typeof(TextBox));
@@ -167,21 +221,31 @@ internal sealed partial class Batch2EditorStyles
             var newRow = new RowDefinition { Height = new GridLength(7) };
             root.RowDefinitions.Insert(2, newRow);
             _layout.OnRestore(() => root.RowDefinitions.Remove(newRow));
-            _layout.Set(timeline, Grid.RowProperty, 3);
-            _layout.Set(root.Children.OfType<StatusBar>().Single(), Grid.RowProperty, 4);
-            _layout.Set(root.RowDefinitions[3], RowDefinition.HeightProperty, new GridLength(230));
-            _layout.Set(root.RowDefinitions[3], RowDefinition.MinHeightProperty, 154d);
-            _layout.Set(root.RowDefinitions[1], RowDefinition.MinHeightProperty, 182d);
+            _layout.Set(root.RowDefinitions[3], RowDefinition.HeightProperty, new GridLength(276));
             _layout.Set(timeline.RowDefinitions[2], RowDefinition.HeightProperty, new GridLength(1, GridUnitType.Star));
             _layout.Set(timeline.ColumnDefinitions[0], ColumnDefinition.WidthProperty, new GridLength(146));
-            _layout.Set(timeline, FrameworkElement.MarginProperty, new Thickness(7, 3, 3, 5));
-            var bottom = Card(root, timeline, "AppearanceCscTimeline");
-            var splitter = new GridSplitter();
+            _layout.Set(timeline, FrameworkElement.MarginProperty, new Thickness(3, 0, 3, 0));
+            bottom.Padding = new Thickness(6, 1, 6, 7);
+            var deck = new DockPanel();
+            var transport = new Grid { Margin = new Thickness(3, 2, 3, 0) };
+            transport.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(146) });
+            transport.ColumnDefinitions.Add(new ColumnDefinition());
+            DockPanel.SetDock(transport, Dock.Top);
+            deck.Children.Add(transport);
+            var plots = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false,
+                Template = theme.VisualTemplate("VisualScroll") };
+            deck.Children.Add(plots);
+            bottom.Child = deck;
+            _layout.MoveToContent(root, plots, timeline);
+            _layout.Bind(timeline, FrameworkElement.HeightProperty, new Binding("ActualHeight") { Source = plots });
+            _layout.Set(timeline, FrameworkElement.MinHeightProperty, 181d);
+            CscTransport(status, timeline, transport);
+            splitter = new GridSplitter();
             Grid.SetRow(splitter, 2);
             _layout.Add(root, splitter, root.Children.Count);
             Gutter(root, splitter, true, [], [bottom]);
-            new SplitterEdge(main, sidebar, left: false, _layout, horizontal: true, followCard: true).Splitter = splitter;
-            foreach (var button in Nodes(timeline).OfType<Button>())
+            foreach (var button in Nodes(transport).OfType<Button>())
             {
                 if (Command(button) == "PlayPauseCommand")
                     Icon(button, MaterialIconKind.Play, _layout, "IsPlaying");
@@ -189,76 +253,109 @@ internal sealed partial class Batch2EditorStyles
                     Icon(button, MaterialIconKind.Stop, _layout);
             }
             Selection(timeline.Children.OfType<ListBox>().Single(), _layout);
-            return splitter;
+            return bottom;
         }
 
         private void Effects(DockPanel root, Grid frame)
         {
-            Toolbar(root.Children.OfType<ToolBar>().Single());
-            ToolbarRule(root, 1);
+            var toolbar = root.Children.OfType<ToolBar>().Single();
+            Toolbar(toolbar);
+            VfxCaptions(root);
             AccentWorkspace = new Workspace(Card(frame, root, "AppearanceVisualWorkspace", workspace: true));
             var loadArea = root.Children.OfType<Grid>().Single();
-            _layout.Set(loadArea, FrameworkElement.MarginProperty, new Thickness(6, 6, 6, 0));
             var panels = loadArea.Children.OfType<Grid>().Single();
             var native = panels.Children.OfType<FrameworkElement>().Where(item => item is not GridSplitter).ToArray();
-            if (BindingOperations.GetBinding(panels, UIElement.VisibilityProperty) is { } loaded)
-            {
-                _layout.SubstituteBinding(panels, UIElement.VisibilityProperty, Visibility.Visible);
-                foreach (var content in native)
-                    _layout.Bind(content, UIElement.VisibilityProperty, loaded);
-                var error = loadArea.Children.OfType<TextBlock>().Single();
-                _layout.Set(error, Panel.ZIndexProperty, 1);
-                _layout.Set(error, UIElement.IsHitTestVisibleProperty, false);
-            }
-            _layout.Set(panels.ColumnDefinitions[0], ColumnDefinition.WidthProperty, new GridLength(245));
-            _layout.Set(panels.ColumnDefinitions[0], ColumnDefinition.MinWidthProperty, 180d);
-            _layout.Set(panels.ColumnDefinitions[2], ColumnDefinition.WidthProperty, new GridLength(0.43, GridUnitType.Star));
-            _layout.Set(panels.ColumnDefinitions[2], ColumnDefinition.MinWidthProperty, 300d);
-            _layout.Set(panels.ColumnDefinitions[4], ColumnDefinition.WidthProperty, new GridLength(0.57, GridUnitType.Star));
-            _layout.Set(panels.ColumnDefinitions[4], ColumnDefinition.MinWidthProperty, 328d);
-            Selection((TreeView)native[0], _layout);
-            var tree = Card(panels, native[0], "AppearanceVisualTreeCard");
-            tree.Padding = new Thickness(6, 6, 6, 5);
+            var previewGrid = (Grid)native[2];
+            var error = loadArea.Children.OfType<TextBlock>().Single();
+            _layout.Set(error, Panel.ZIndexProperty, 1);
+            _layout.Set(error, FrameworkElement.MarginProperty, new Thickness(12, 60, 12, 12));
+            _layout.Set(error, UIElement.IsHitTestVisibleProperty, false);
+            VfxStart(loadArea, toolbar, error);
+            loadArea.RowDefinitions.Add(new RowDefinition());
+            loadArea.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            _layout.OnRestore(loadArea.RowDefinitions.Clear);
+            _layout.Move(panels, loadArea, previewGrid, 0);
+            var overlay = new SceneOverlay(loadArea, previewGrid, 0, "Vfx", theme, _layout);
+            var preview = Card(loadArea, previewGrid, "AppearanceVfxPreview");
+            preview.BorderThickness = default;
+            Panel.SetZIndex(preview, -1);
+            FloatToolbar(root, loadArea, toolbar, overlay, new Thickness(10, 10, 10, 0));
+
+            // The original visibility binding still controls the editor's ready/error state.
+            _layout.Set(panels, FrameworkElement.MarginProperty, new Thickness(10, 56, 10, SceneOverlay.Axis));
+            _layout.Set(panels.ColumnDefinitions[0], ColumnDefinition.WidthProperty, new GridLength(254));
+            _layout.Set(panels.ColumnDefinitions[0], ColumnDefinition.MinWidthProperty, 150d);
+            _layout.Set(panels.ColumnDefinitions[2], ColumnDefinition.WidthProperty, new GridLength(1, GridUnitType.Star));
+            _layout.Set(panels.ColumnDefinitions[2], ColumnDefinition.MinWidthProperty, 80d);
+            _layout.Set(panels.ColumnDefinitions[4], ColumnDefinition.WidthProperty, new GridLength(420));
+            _layout.Set(panels.ColumnDefinitions[4], ColumnDefinition.MinWidthProperty, 300d);
+            var effects = (TreeView)native[0];
+            Selection(effects, _layout);
+            _layout.Set(effects, ItemsControl.ItemTemplateProperty, theme.VisualDataTemplate("VfxNode"));
+            var tree = SceneOverlay.PanelCard("AppearanceVisualTreeCard");
+            _layout.Add(panels, tree, 0);
+            tree.Padding = new Thickness(6, 0, 6, 5);
+            var treeTitle = new TextBlock { Text = VfxDisplay.Text("TreeTitle"), Height = 24, TextTrimming = TextTrimming.CharacterEllipsis,
+                Margin = new Thickness(26, 4, 0, 0), VerticalAlignment = VerticalAlignment.Top };
+            var treeBody = new DockPanel();
+            DockPanel.SetDock(treeTitle, Dock.Top);
+            treeBody.Children.Add(treeTitle);
+            tree.Child = treeBody;
+            _layout.Move(panels, treeBody, native[0], 1);
+
             var inspector = (DockPanel)native[1];
             _details = inspector.Children.OfType<ScrollViewer>().Single();
             _layout.Set(_details, FrameworkElement.NameProperty, "AppearanceVfxInspectorScroll");
             Scroll(_details, _layout, new Thickness(3, 2, 12, 5));
-            foreach (var field in Nodes(inspector.Children.OfType<StackPanel>().Single()).OfType<Control>())
-            {
-                if (field is ComboBox or TextBox && field.Width >= 140)
-                {
-                    _layout.Set(field, FrameworkElement.WidthProperty, double.NaN);
-                    _layout.Set(field, FrameworkElement.MaxWidthProperty, 168d);
-                }
-                if (field is Button button && Command(button) is "AddPropertyCommand" or "AddModifierCommand" or "NewEmitterCommand")
-                    new AnimationEditorForms(theme, _layout).Primary(button);
-            }
+            VfxInspector(inspector, _details, effects);
             var properties = Card(panels, inspector, "AppearanceVfxInspector");
-            properties.Padding = new Thickness(5, 5, 5, 4);
-            var previewGrid = (Grid)native[2];
-            var preview = Card(panels, previewGrid, "AppearanceVfxPreview");
+            Grid.SetColumn(properties, 4);
+            properties.Padding = new Thickness(6, 4, 6, 4);
             var splitters = panels.Children.OfType<GridSplitter>().OrderBy(Grid.GetColumn).ToArray();
-            Gutter(panels, splitters[0], false, [tree], [properties]);
-            Gutter(panels, splitters[1], false, [properties], [preview]);
-            PreviewDeck(previewGrid);
+            Gutter(panels, splitters[0], false, [tree], []);
+            Gutter(panels, splitters[1], false, [], [properties]);
+            overlay.Handles.Add(KitbashPanel.Effects, tree, hide => Pane(tree, splitters[0], hide));
+            overlay.Handles.Add(KitbashPanel.Details, properties, hide => VfxDetailsVisibility(properties, splitters[1], hide));
+            _layout.OnRestore(() =>
+            {
+                foreach (var splitter in splitters) splitter.ClearValue(UIElement.VisibilityProperty);
+            });
+            static void Pane(Border panel, GridSplitter splitter, bool hide) =>
+                panel.Visibility = splitter.Visibility = hide ? Visibility.Hidden : Visibility.Visible;
+
+            var deck = PreviewDeck(previewGrid, root, loadArea);
+            overlay.Handles.Add(KitbashPanel.Playback, deck, hide =>
+                deck.Visibility = hide ? Visibility.Collapsed : Visibility.Visible);
         }
 
-        private void PreviewDeck(Grid preview)
+        private Border PreviewDeck(Grid preview, DockPanel root, Grid stage)
         {
             var playback = preview.Children.OfType<DockPanel>().Single();
             var projectile = preview.Children.OfType<WrapPanel>().Single();
+            var messages = preview.Children.OfType<ListBox>().Single();
+            var status = root.Children.OfType<TextBlock>().Single();
             var deckRows = new StackPanel();
-            var deck = new AnimationEditorForms(theme, _layout).Card("AppearanceVfxPreviewDeck");
-            deck.Margin = new Thickness(6);
-            deck.Padding = new Thickness(6, 3, 6, 3);
-            deck.Child = deckRows;
+            var deck = SceneOverlay.PanelCard("AppearanceVfxPreviewDeck");
+            deck.Margin = new Thickness(10, 0, 10, 10);
+            deck.Padding = new Thickness(32, 3, 8, 3);
+            var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, BorderThickness = default,
+                Padding = default, MaxHeight = 214, Content = deckRows };
+            deck.Child = scroll;
             Grid.SetRow(deck, 1);
-            Grid.SetRowSpan(deck, 2);
-            _layout.Add(preview, deck, preview.Children.IndexOf(playback));
+            _layout.Add(stage, deck, stage.Children.Count);
             _layout.Move(preview, deckRows, playback, 0);
             _layout.Move(preview, deckRows, projectile, 1);
-            _layout.Set(playback, FrameworkElement.MarginProperty, new Thickness(0));
-            _layout.Set(projectile, FrameworkElement.MarginProperty, new Thickness(0, 3, 0, 0));
+            _layout.Move(preview, deckRows, messages, 2);
+            _layout.Move(root, deckRows, status, 3);
+            _layout.Set(playback, FrameworkElement.MarginProperty, new Thickness(0, 2, 0, 0));
+            _layout.Set(projectile, FrameworkElement.MarginProperty, new Thickness(0, 4, 0, 0));
+            _layout.Set(messages, ItemsControl.ItemTemplateProperty, theme.VisualDataTemplate("VfxDiagnostic"));
+            _layout.Set(messages, FrameworkElement.MarginProperty, new Thickness(0, 4, 0, 0));
+            _layout.Rebind(status, TextBlock.TextProperty, VfxBinding("Status", "Message"));
+            _layout.Resource(status, TextBlock.ForegroundProperty, "Appearance.Muted");
+            _layout.Set(status, FrameworkElement.MarginProperty, new Thickness(3, 4, 4, 2));
+            _layout.Bind(status, FrameworkElement.ToolTipProperty, new Binding("Text") { Source = status });
 
             var transport = playback.Children.OfType<ToggleButton>().First(button => button is not CheckBox);
             Icon(transport, MaterialIconKind.Play, _layout, "IsPlaying");
@@ -273,13 +370,13 @@ internal sealed partial class Batch2EditorStyles
             _layout.Move(playback, scrub, slider, 1);
             foreach (var item in controls)
                 _layout.Move(playback, top, item, top.Children.Count);
-            top.Children.Add(scrub);
             _layout.Add(playback, top, 0);
+            _layout.Add(playback, scrub, 1);
             _layout.Set(slider, FrameworkElement.MinWidthProperty, 92d);
             _layout.Set(slider, FrameworkElement.MinHeightProperty, 26d);
             _layout.Set(slider, FrameworkElement.MarginProperty, new Thickness(4, 0, 0, 0));
 
-            var motion = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 6, 0) };
+            var motion = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 0, 12, 0) };
             var actions = new StackPanel { Name = "AppearanceVfxSceneActions", Orientation = Orientation.Horizontal };
             var fields = projectile.Children.OfType<FrameworkElement>().ToArray();
             foreach (var item in fields)
@@ -300,12 +397,13 @@ internal sealed partial class Batch2EditorStyles
                     if (action.Content is string title)
                         _layout.Set(action, FrameworkElement.ToolTipProperty, title);
                     Icon(action, kind, _layout);
-                    _layout.Set(action, FrameworkElement.MarginProperty, new Thickness(2, 0, 0, 0));
+                    _layout.Set(action, FrameworkElement.MarginProperty,
+                        new Thickness(command == "OpenRenderSettingsCommand" ? 10 : 2, 0, 0, 0));
                 }
                 else if (ReferenceEquals(group, actions))
                 {
                     var label = (TextBlock)item;
-                    _layout.Set(label, FrameworkElement.MaxWidthProperty, 80d);
+                    _layout.Set(label, FrameworkElement.MaxWidthProperty, 160d);
                     _layout.Set(label, TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
                     _layout.Bind(label, FrameworkElement.ToolTipProperty, new Binding(nameof(TextBlock.Text)) { Source = label });
                 }
@@ -316,108 +414,7 @@ internal sealed partial class Batch2EditorStyles
                 _layout.Set(input, FrameworkElement.HeightProperty, 26d);
             foreach (var check in Nodes(deck).OfType<CheckBox>())
                 _layout.Set(check, FrameworkElement.HeightProperty, 28d);
-        }
-
-        private void TexturePreview(DockPanel native, Grid frame)
-        {
-            var columns = new Grid();
-            columns.ColumnDefinitions.Add(new ColumnDefinition());
-            columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(7) });
-            columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(240), MinWidth = 202 });
-            _layout.Add(frame, columns, 1);
-            _layout.Collapse(native);
-            var workspace = new DockPanel();
-            var canvas = CreateCard("AppearanceVisualWorkspace", workspace: true);
-            canvas.Child = workspace;
-            _layout.Add(columns, canvas, 0);
-            var bar = native.Children.OfType<ToolBar>().Single();
-            Toolbar(bar);
-            _layout.Move(native, workspace, bar, 0);
-            ToolbarRule(workspace, 1);
-            var footer = native.Children.OfType<DockPanel>().Single(panel => DockPanel.GetDock(panel) == Dock.Bottom);
-            _layout.Set(footer, FrameworkElement.MarginProperty, new Thickness(9, 5, 9, 5));
-            var label = footer.Children.OfType<Label>().Single();
-            var path = footer.Children.OfType<TextBlock>().Single();
-            if (label.Content is string caption)
-                _layout.Set(label, ContentControl.ContentProperty, caption.TrimEnd(':', '：').TrimEnd());
-            _layout.Set(path, FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Stretch);
-            _layout.Set(path, TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
-            _layout.Bind(path, FrameworkElement.ToolTipProperty, new Binding(nameof(TextBlock.Text)) { Source = path });
-            _layout.Resource(label, Control.ForegroundProperty, "Appearance.Muted");
-            _layout.Move(native, workspace, footer, 2);
-            var well = new Border { Margin = new Thickness(8, 0, 8, 0), CornerRadius = new CornerRadius(7) };
-            well.SetResourceReference(Border.BackgroundProperty, "Appearance.Surface.Control");
-            Clip(well, 7);
-            _layout.Add(workspace, well, 3);
-            _layout.MoveToChild(native, well, native.Children.OfType<Image>().Single());
-            var originalSidebar = native.Children.OfType<DockPanel>().Single();
-            var group = originalSidebar.Children.OfType<GroupBox>().Single();
-            var stack = (StackPanel)group.Content;
-            var scroll = new ScrollViewer { Name = "AppearanceTextureScroll" };
-            Scroll(scroll, _layout, new Thickness(7, 7, 12, 4));
-            var sidebar = CreateCard("AppearanceVisualSidebar", workspace: false);
-            sidebar.Child = scroll;
-            Grid.SetColumn(sidebar, 2);
-            _layout.Add(columns, sidebar, 1);
-            _layout.OverrideResourceValue(group, Control.TemplateProperty, theme.AnimationTemplate("FormGroup"));
-            _layout.MoveToContent(originalSidebar, scroll, group);
-            TextureSections(stack);
-            var splitter = new GridSplitter();
-            Grid.SetColumn(splitter, 1);
-            _layout.Add(columns, splitter, 2);
-            Gutter(columns, splitter, false, [], [sidebar]);
-            AccentWorkspace = new Workspace(canvas, splitter);
-        }
-
-        private void TextureSections(StackPanel stack)
-        {
-            var original = stack.Children.OfType<FrameworkElement>().ToArray();
-            var info = NewSection(stack, "TextureInfo", 0, _layout);
-            var channels = NewSection(stack, "Channels", 1, _layout);
-            var detail = original.OfType<Button>().Single();
-            foreach (var row in original.TakeWhile(item => item != detail).Cast<StackPanel>())
-            {
-                var labels = row.Children.OfType<Label>().ToArray();
-                _layout.Collapse(labels[1]);
-                _layout.Set(labels[0], FrameworkElement.WidthProperty, 98d);
-                _layout.Set(labels[0], Control.PaddingProperty, new Thickness(0, 2, 5, 2));
-                _layout.Set(labels[2], Control.PaddingProperty, new Thickness(0, 2, 0, 2));
-                _layout.Move(stack, info, row, info.Children.Count);
-            }
-            _layout.Move(stack, info, detail, info.Children.Count);
-            new AnimationEditorForms(theme, _layout).Primary(detail);
-            _layout.Set(detail, FrameworkElement.MarginProperty, new Thickness(0, 5, 0, 0));
-            foreach (var row in original.SkipWhile(item => item != detail).Skip(1).Cast<StackPanel>())
-            {
-                var choice = row.Children.OfType<StackPanel>().Single();
-                var radio = choice.Children.OfType<RadioButton>().Single();
-                var label = choice.Children.OfType<Label>().Single();
-                var image = row.Children.OfType<Image>().Single();
-                var face = new Grid();
-                face.ColumnDefinitions.Add(new ColumnDefinition());
-                face.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(74) });
-                var thumbnail = new Border { CornerRadius = new CornerRadius(5), Width = 72, Height = 72 };
-                Clip(thumbnail, 5);
-                Grid.SetColumn(thumbnail, 1);
-                face.Children.Add(thumbnail);
-                _layout.Set(image, FrameworkElement.HeightProperty, double.NaN);
-                _layout.Set(image, FrameworkElement.WidthProperty, double.NaN);
-                _layout.Set(image, FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Stretch);
-                _layout.MoveToChild(row, thumbnail, image);
-                _layout.Set(label, Control.PaddingProperty, new Thickness(0));
-                _layout.Set(label, Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Left);
-                _layout.Set(label, FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
-                _layout.Move(choice, face, label, 0);
-                _layout.Set(radio, ContentControl.ContentProperty, face);
-                _layout.Set(radio, AutomationProperties.NameProperty, label.Content);
-                _layout.Set(radio, FrameworkElement.NameProperty, "AppearanceTextureChannel");
-                _layout.OverrideResourceValue(radio, Control.TemplateProperty, theme.VisualTemplate("TextureChannel"));
-                _layout.Set(radio, FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Stretch);
-                _layout.Set(radio, FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Stretch);
-                _layout.Set(radio, FrameworkElement.FocusVisualStyleProperty, theme.KeyboardFocusVisual);
-                _layout.Set(radio, FrameworkElement.MarginProperty, new Thickness(0, 0, 0, 3));
-                _layout.Move(choice, channels, radio, channels.Children.Count);
-            }
+            return deck;
         }
 
         private void TwuiLayout(Grid grid)
@@ -488,7 +485,7 @@ internal sealed partial class Batch2EditorStyles
             if (titleKey != null)
                 fields.Children.Add(new TextBlock
                 {
-                    Text = Loc(titleKey), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4),
+                    Text = Loc(titleKey), FontWeight = FontWeights.Normal, Margin = new Thickness(0, 0, 0, 4),
                 });
             edits.Add(parent, section, index);
             return fields;

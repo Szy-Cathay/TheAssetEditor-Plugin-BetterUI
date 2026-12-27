@@ -12,6 +12,10 @@ using System.Windows.Data;
 using System.Windows.Documents;
 using System.Windows.Shapes;
 using Editors.KitbasherEditor.Core.SceneNodeEditor.Nodes.Mesh.Material.ShaderTexture;
+using GameWorld.Core.Components;
+using GameWorld.Core.Components.Navigation;
+using GameWorld.Core.Components.Rendering;
+using GameWorld.Core.WpfWindow;
 using GameWorld.Core.Rendering.Materials;
 using GameWorld.Core.Rendering.Materials.Capabilities;
 using GameWorld.Core.Rendering.Materials.Shaders;
@@ -111,7 +115,12 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
 
         Logging.Configure(Serilog.Events.LogEventLevel.Warning, output);
         // Explicit roots keep the run separate from the installed plugin discovery paths.
-        var config = new DependencyInjectionConfig(AssetEditorHost.CreateSetup(), loadResources: false, pluginSearchPaths: [pluginBin],
+        var gitSidebar = filter == "PackTree" ? Environment.GetEnvironmentVariable("BETTERUI_QA_GIT_MANAGER") : null;
+        var viewportPlugin = filter?.StartsWith("Kitbash", StringComparison.OrdinalIgnoreCase) == true
+            ? Environment.GetEnvironmentVariable("BETTERUI_QA_BLENDER_CONTROLS") : null;
+        var extraPlugin = gitSidebar ?? viewportPlugin;
+        var config = new DependencyInjectionConfig(AssetEditorHost.CreateSetup(), loadResources: false,
+            pluginSearchPaths: extraPlugin == null ? [pluginBin] : [pluginBin, extraPlugin],
             builtInPluginsFolder: Path.Combine(hostBin, "Plugins"));
         using var pluginBrowser = new PluginBrowserFixture(output);
         _pluginBrowser = pluginBrowser;
@@ -177,9 +186,15 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
         _theme = _services.GetRequiredService(_plugin.GetType("Editors.Appearance.Theme.AppearanceTheme", true)!);
         _settingsType = _plugin.GetType("Editors.Appearance.Settings.AppearanceSettings", true)!;
         ((IStartupTask)_services.GetRequiredService(_startup.TaskType)).Run();
+        if (gitSidebar != null)
+            AttachGitSidebar();
         DemandActiveTheme();
+        // The workspace panel template has to materialize before the first filtered case queries its tree.
+        CaptureSurface.Pump();
 
         var editors = database.GetEditorInfos().ToArray();
+        if (visual && filter == null && !live)
+            VerifyStandaloneGrid();
         var windows = DialogCases.FindWindows(_plugin, hostBin);
         using var trace = new BindingTrace();
         if (live)
@@ -275,7 +290,7 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
                 ? _cases.Count == 10 && _nativeChecks.Count == 10 && _closeups.Count == 11
             : batch
                 ? _cases.Count == 19 && _nativeChecks.Count == 6 && _closeups.Count == 12
-                : _cases.Count == 20 && _nativeChecks.Count == 3 && _closeups.Count == 8;
+                : _cases.Count == 22 && _nativeChecks.Count == 3 && _closeups.Count == 8;
         return complete && _nativeChecks.Concat(_runtimeChecks).All(check => check.Issues.Length == 0) &&
             _cases.All(item => item.Error is null && item.Issues.Length == 0 &&
             item.Viewports.All(item => item.StartsWith("GPU", StringComparison.Ordinal))) ? 0 : 1;
@@ -351,6 +366,21 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
 
     private void RunTheme(string theme, EditorInfo[] editors, Type[] windows, string? filter, BindingTrace trace)
     {
+        if (filter == "MainStatus")
+        {
+            CaptureMainStatus(theme, trace);
+            return;
+        }
+        if (filter == "MainSubmenus")
+        {
+            CaptureMainSubmenus(theme, trace);
+            return;
+        }
+        if (filter == "PackTree")
+        {
+            CapturePackTree(theme, trace);
+            return;
+        }
         Capture(theme, "MainWindow", _main.GetType().FullName!, _ => _main, filter, trace);
         if (theme is "dark" or "light")
         {
@@ -358,7 +388,7 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
             CapturePackSelection(theme, "当前", "MainWindow-ActivePackSelected", filter, trace);
         }
         var manager = _services.GetRequiredService<IEditorManager>();
-        if (theme is "dark" or "light")
+        if (theme is "dark" or "light" || filter == "MainWindow-WorkspaceTabs")
             CaptureWorkspaceTabs(theme, editors, manager, filter, trace);
         foreach (var info in editors)
         {
@@ -469,7 +499,56 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
 
         try
         {
-            var pages = theme == "dark" ? new[] { "Mesh", "Material", "Weighted", "Animation" } : ["Mesh", "Material", "Weighted", "Animation"];
+            if (filter == "Kitbash-SceneMenu")
+            {
+                Capture(theme, filter, info.View.FullName!, _ =>
+                {
+                    SetEnabled(true);
+                    editor = manager.Create(info.Id);
+                    CaptureSurface.Pump();
+                    _fixtures.Load(info, editor);
+                    _fixtures.SelectKitbashMesh(editor);
+                    CaptureSurface.Pump();
+                    CheckSceneMenu(theme, changeSelection: false);
+                    CheckSceneMenu(theme, changeSelection: true);
+                    SetEnabled(false);
+                    var tree = (TreeView)VisibleView("SceneExplorerView").FindName("TheTreeView");
+                    var menu = (ContextMenu)tree.Resources["NodeContextMenu"];
+                    if (BindingOperations.GetBinding(menu, ItemsControl.ItemsSourceProperty)?.RelativeSource?.Mode != RelativeSourceMode.FindAncestor)
+                        throw new InvalidOperationException("BetterUI did not restore the original scene menu binding.");
+                    SetEnabled(true);
+                    _fixtures.SelectKitbashMesh(editor);
+                    CaptureSurface.Pump();
+                    CheckSceneMenu(theme, changeSelection: false);
+                    return _main;
+                }, filter, trace, expectedView: info.View);
+                return;
+            }
+            Capture(theme, "Kitbash-EmptyScene", info.View.FullName!, _ =>
+            {
+                SetEnabled(true);
+                editor = manager.Create(info.Id);
+                return _main;
+            }, filter, trace, expectedView: info.View, inspect: _ =>
+            {
+                var grid = (Grid)VisibleView("KitbasherView").Content;
+                VerifyGroundGrid(theme, mesh: false);
+                CheckKitbashMenus(theme, grid);
+                var card = Named<Border>(grid, "AppearanceKitbashSidebarCard");
+                var explorer = VisibleView("SceneExplorerView");
+                var point = card.TranslatePoint(new Point(20, card.ActualHeight + 20), _main);
+                if (Math.Abs(card.ActualHeight - explorer.ActualHeight) > 1 ||
+                    grid.Children.OfType<GridSplitter>().Any(s => Grid.GetRow(s) == 3 && s.IsVisible) ||
+                    grid.Children.OfType<UserControl>().Any(c => c.GetType().Name == "SceneItemEditorView" && c.IsVisible) ||
+                    _main.InputHitTest(point) is not WpfGame)
+                    throw new InvalidOperationException("The empty inspector still covers the scene.");
+            }, after: () =>
+            {
+                if (editor != null)
+                    manager.CloseTool(editor);
+                editor = null;
+            });
+            string[] pages = ["Mesh", "Material", "Weighted", "Animation"];
             foreach (var page in pages)
             {
                 Capture(theme, $"Kitbash-{page}Tab", info.View.FullName!, _ =>
@@ -499,7 +578,10 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
                             throw new InvalidOperationException("The native weighted texture parameters did not populate.");
                     }
                     return _main;
-                }, filter, trace, expectedView: info.View);
+                }, filter, trace, expectedView: info.View, inspect: _ =>
+                {
+                    if (page == "Mesh") VerifyGroundGrid(theme, mesh: true);
+                });
             }
             {
                 Capture(theme, "Kitbash-NarrowInspector", info.View.FullName!, _ =>
@@ -508,9 +590,9 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
                     SelectKitbashPage("Material");
                     var grid = (Grid)VisibleView("KitbasherView").Content;
                     // This sets the same two-way width used by the host splitter.
-                    grid.ColumnDefinitions[2].SetCurrentValue(ColumnDefinition.WidthProperty, new GridLength(268));
+                    grid.ColumnDefinitions[2].SetCurrentValue(ColumnDefinition.WidthProperty, new GridLength(278));
                     CaptureSurface.Pump();
-                    if (grid.ColumnDefinitions[2].ActualWidth > 270)
+                    if (Math.Abs(Named<Border>(grid, "AppearanceKitbashSidebarCard").ActualWidth - 268) > 1)
                         throw new InvalidOperationException("The narrow inspector did not reach the supported minimum.");
                     MaterialValues.RequireKarlValues(VisibleView("ModelMaterialView"));
                     return _main;
@@ -611,6 +693,12 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
                 if (skeletonSnapshot != null)
                     _nativeChecks.Add(new NativeLayoutResult(theme, "Kitbash skeleton", skeletonSnapshot.Check(_main)));
                 SetEnabled(true);
+                if (theme == "dark" && filter == "Kitbash-MaterialTab")
+                {
+                    _fixtures.ClearKitbashSelection(editor);
+                    CaptureSurface.Pump();
+                    CheckSharedSkeleton(VisibleView("KitbasherView"), "Kitbash");
+                }
                 if (editor is ISaveableEditor saveable) saveable.HasUnsavedChanges = false;
                 manager.CloseTool(editor);
                 CaptureSurface.Pump();
@@ -628,12 +716,14 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
                 meshSnapshot = null;
             }
             SetEnabled(true);
+            VerifyKitbashHandles(theme, editor);
             if (theme == "dark")
             {
                 VerifyWorkspaceResize();
                 VerifyKitbashTransitions(editor);
                 VerifyInspectorTabPersistence(editor);
                 VerifyMaterialVariants(editor);
+                VerifyKitbashAxis(editor);
             }
             if (filter == null || "Kitbash-MaterialTab".Contains(filter, StringComparison.OrdinalIgnoreCase) ||
                 info.View.FullName!.Contains(filter, StringComparison.OrdinalIgnoreCase))
@@ -769,6 +859,41 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
         }
     }
 
+    private void VerifyKitbashAxis(IEditorInterface editor)
+    {
+        var grid = (Grid)VisibleView("KitbasherView").Content;
+        var game = CaptureSurface.Elements(grid).OfType<WpfGame>().Single();
+        var axis = Named<FrameworkElement>(grid, "AppearanceKitbashAxis");
+        var activate = axis.GetType().GetMethod("Activate", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .CreateDelegate<Func<Point, bool>>(axis);
+        var events = _services.GetRequiredService<IScopeRepository>().GetRequiredService<Shared.Core.Events.IEventHub>(editor);
+        var results = new List<ViewPresetType>();
+        var issues = new List<string>();
+        events.Register<ChangeViewportEvent>(results, change => results.Add(change.Type));
+        try
+        {
+            var view = game.GetComponent<ArcBallCamera>().ViewMatrix;
+            var endpoints = new[] { view.Right, view.Left, view.Up, view.Down, view.Backward, view.Forward };
+            for (var i = 0; i < endpoints.Length; i++)
+            {
+                var expected = ViewPresets.AxisToViewPreset((NavigationAxis)(i + 1));
+                var point = new Point(55 - endpoints[i].X * 35, 55 - endpoints[i].Y * 35);
+                results.Clear();
+                if (_main.InputHitTest(axis.TranslatePoint(point, _main)) != axis || !activate(point) ||
+                    results.Count != 1 || results[0] != expected)
+                    issues.Add($"Axis {expected} at {point} routed to [{string.Join(", ", results)}].");
+            }
+            if (game.GetComponent<ViewportGizmo>().Visible || game.GetComponent<SceneInformationComponent>().Visible ||
+                game.GetComponent<FpsComponent>().Visible || game.Components.Count(c => c.GetType().Name == "KitbashHud") != 1)
+                issues.Add("The original and relocated viewport overlays are both active.");
+        }
+        finally
+        {
+            events.UnRegister(results);
+        }
+        _runtimeChecks.Add(new NativeLayoutResult("dark", "Kitbash axis hit tests and six view events", issues.ToArray()));
+    }
+
     private void VerifyWorkspaceResize()
     {
         var grid = (Grid)VisibleView("KitbasherView").Content;
@@ -776,6 +901,10 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
         var axis = grid.ColumnDefinitions.Cast<ColumnDefinition>().Select(column => column.Width).ToArray();
         var start = grid.ColumnDefinitions[2].ActualWidth;
         var width = _main.Width;
+        var game = CaptureSurface.Elements(grid).OfType<WpfGame>().Single();
+        var initialViewport = game.RenderSize;
+        var animation = Named<ToggleButton>(grid, "AppearanceKitbashAnimationBar");
+        var initiallyExpanded = animation.IsChecked;
         var issues = new List<string>();
         try
         {
@@ -786,12 +915,36 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
             if (Math.Abs(grid.ColumnDefinitions[2].ActualWidth - start) < 4)
                 issues.Add("The native splitter did not move during the drag test.");
             CheckEdge();
+            animation.SetCurrentValue(ToggleButton.IsCheckedProperty, true);
+            var toggle = Named<ToggleButton>(grid, "AppearanceKitbashSelectorToggle");
+            var wasOpen = toggle.IsChecked;
+            toggle.SetCurrentValue(ToggleButton.IsCheckedProperty, true);
+            CaptureSurface.Pump();
+            CheckEdge();
+            if (initialViewport != game.RenderSize)
+                issues.Add("The animation controls resized the 3D scene.");
+            CaptureSurface.Save(_main, CaptureSurface.Elements(_main).ToArray(), Path.Combine(output, "viewport", "expanded.png"));
+            toggle.SetCurrentValue(ToggleButton.IsCheckedProperty, wasOpen);
             _main.Width = width - 96;
             CaptureSurface.Pump();
             CheckEdge();
+            _main.Width = 1080;
+            CaptureSurface.Pump();
+            CheckEdge();
+            if (!Named<StackPanel>(grid, "AppearanceKitbashTransport").IsVisible)
+                issues.Add("The floating inspector interfered with animation expansion.");
+            var topTray = Named<Border>(grid, "AppearanceKitbashTools");
+            CheckToolbarHandle(topTray, Named<Button>(grid, "AppearanceKitbashHandleTools"), issues);
+            var band = ((ToolBarTray)topTray.Child).ToolBars.Single();
+            var slot = (Grid)band.Template.FindName("OverflowSlot", band);
+            if (band.HasOverflowItems && (!slot.IsVisible || slot.ActualWidth < 24 ||
+                slot.TranslatePoint(new Point(slot.ActualWidth, 0), topTray).X > topTray.ActualWidth))
+                issues.Add($"The overflow button is not accessible in the toolbar. Slot {slot.RenderSize} at {slot.TranslatePoint(new Point(), topTray)}, card {topTray.RenderSize}.");
+            CaptureSurface.Save(_main, CaptureSurface.Elements(_main).ToArray(), Path.Combine(output, "viewport", "narrow.png"));
         }
         finally
         {
+            animation.SetCurrentValue(ToggleButton.IsCheckedProperty, initiallyExpanded);
             _main.Width = width;
             for (var i = 0; i < axis.Length; i++)
                 grid.ColumnDefinitions[i].SetCurrentValue(ColumnDefinition.WidthProperty, axis[i]);
@@ -802,11 +955,12 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
         void CheckEdge()
         {
             var visuals = CaptureSurface.Elements(_main).ToArray();
-            var rule = visuals.OfType<Border>().Single(item => item.Name == "AppearanceWorkspaceAccentFrame");
-            var edge = split.TranslatePoint(new Point(), _main).X;
-            var end = rule.TranslatePoint(new Point(rule.ActualWidth, 0), _main).X;
-            if (Math.Abs(end - edge) * VisualTreeHelper.GetDpi(rule).DpiScaleX > 1.01)
-                issues.Add($"Workspace blue line ended at {end:F2}, splitter at {edge:F2}.");
+            var card = visuals.OfType<Border>().Single(item => item.Name == "AppearanceKitbashSidebarCard");
+            var edge = BoundsInMain(split).Right;
+            var startX = BoundsInMain(card).Left;
+            if (Math.Abs(startX - edge) * VisualTreeHelper.GetDpi(card).DpiScaleX > 1.01)
+                issues.Add($"Floating inspector started at {startX:F2}, splitter ended at {edge:F2}.");
+            issues.AddRange(LayoutAudit.CheckKitbashViewport(_main, CaptureSurface.Elements(grid).Where(item => item.IsVisible).ToArray()));
         }
     }
 
@@ -840,6 +994,18 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
         CompositionTarget.Rendering += rendered;
         try
         {
+            var grid = (Grid)VisibleView("KitbasherView").Content;
+            var card = Named<Border>(grid, "AppearanceKitbashSidebarCard");
+            var height = card.ActualHeight;
+            var hub = _services.GetRequiredService<IScopeRepository>().GetRequiredService<Shared.Core.Events.IEventHub>(editor);
+            hub.Publish(new Editors.KitbasherEditor.Events.SceneNodeSelectedEvent([]));
+            CaptureSurface.Pump();
+            if (body.IsVisible || Grid.GetRowSpan(card) != 1 || card.ActualHeight >= height)
+                issues.Add("Clearing the selection did not collapse the property area.");
+            hub.Publish(new Editors.KitbasherEditor.Events.SceneNodeSelectedEvent([_fixtures.KitbashMesh(editor)]));
+            CaptureSurface.Pump();
+            if (!body.IsVisible || Grid.GetRowSpan(card) != 3 || Math.Abs(card.ActualHeight - height) > 1)
+                issues.Add("Selecting a mesh did not restore the inspector to the previous size.");
             _fixtures.SelectKitbashMesh(editor, 1);
             _fixtures.SelectKitbashMesh(editor, 2);
             CaptureSurface.Pump();
@@ -958,8 +1124,8 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
                 if (id == "XML_Editor" && model is ISaveableEditor saveable)
                     saveable.HasUnsavedChanges = true;
             }
-            if (showcase && theme == "dark")
-                VerifyWorkspaceTabSwitch();
+            CaptureSurface.Pump();
+            VerifyWorkspaceTabSwitch(theme);
             return _main;
         }, filter, trace, after: () =>
         {
@@ -971,28 +1137,58 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
         });
     }
 
-    private void VerifyWorkspaceTabSwitch()
+    private void VerifyWorkspaceTabSwitch(string theme)
     {
         var tabs = (TabControl)_main.FindName("EditorsTabControl");
         var selected = tabs.SelectedIndex;
         var issues = new List<string>();
+        var card = Named<Border>(_main, "AppearanceWorkspaceCard");
+        var original = BoundsInMain(card);
+        var cache = (Panel)tabs.Template.FindName("PART_ItemsHolder", tabs);
+        var first = (TabItem)tabs.ItemContainerGenerator.ContainerFromIndex(0);
+        var second = (TabItem)tabs.ItemContainerGenerator.ContainerFromIndex(1);
+        var active = (TabItem)tabs.ItemContainerGenerator.ContainerFromIndex(selected);
+        Border Face(TabItem tab) => (Border)tab.Template.FindName("WorkspaceTabFace", tab);
         try
         {
             tabs.SetCurrentValue(Selector.SelectedIndexProperty, 0);
             CaptureSurface.Pump();
-            var frame = CaptureSurface.Elements(tabs).OfType<Border>()
-                .Single(border => border.Name == "AppearanceWorkspaceAccentFrame");
+            var frame = Named<Border>(_main, "AppearanceWorkspaceSurfaceBounds");
             var workspace = (Border)tabs.Template.FindName("Border", tabs);
             if (tabs.SelectedIndex != 0 || Math.Abs(frame.ActualWidth - workspace.ActualWidth) > 1 ||
-                frame.CornerRadius.TopLeft != 8)
-                issues.Add("Switching to the first document without an inspector did not reset the workspace frame.");
+                BoundsInMain(card) != original || !original.Contains(BoundsInMain(Face(first))) ||
+                !Equals(Face(first).Background, first.FindResource("Appearance.WorkspaceTabFill")))
+                issues.Add("Switching to the first document moved the card or lost the selection.");
         }
         finally
         {
             tabs.SetCurrentValue(Selector.SelectedIndexProperty, selected);
             CaptureSurface.Pump();
         }
-        _runtimeChecks.Add(new NativeLayoutResult("dark", "Workspace frame follows document selection", issues.ToArray()));
+        if (BoundsInMain(card) != original || tabs.Template.FindName("PART_ItemsHolder", tabs) != cache ||
+            !active.IsSelected || first.Template.FindName("WorkspaceDirty", first) is not Ellipse { IsVisible: true } ||
+            !CaptureSurface.Elements(first).OfType<Button>().Any(close => close.IsVisible && close.Command != null))
+            issues.Add("The workspace layout, cache, unsaved indicator or close command changed.");
+        try
+        {
+            OffscreenInput.MoveTo(first);
+            _main.UpdateLayout();
+            var gap = BoundsInMain(Face(second)).Left - BoundsInMain(Face(first)).Right;
+            if (!first.IsMouseOver || first.IsSelected || Math.Abs(gap - 2) > 0.75 ||
+                !Equals(Face(first).Background, Face(active).Background) ||
+                !Equals(first.Foreground, first.FindResource("Appearance.Muted")) ||
+                !Equals(active.Foreground, active.FindResource("Appearance.Text")))
+                issues.Add($"Hover and selection should share a rounded fill, with different text colors and a 2 DIP gap ({gap:F2}).");
+            var strip = new Rect(original.Left - 3, original.Top - 3, original.Width + 6, BoundsInMain(Face(first)).Bottom - original.Top + 18);
+            CaptureSurface.SaveCloseup(_main, CaptureSurface.Elements(_main).ToArray(), strip,
+                Path.Combine(output, "workspace", $"{theme}-tabs.png"));
+        }
+        finally
+        {
+            OffscreenInput.MoveTo(tabs);
+            _main.UpdateLayout();
+        }
+        _runtimeChecks.Add(new NativeLayoutResult(theme, "Workspace tabs inside card", issues.ToArray()));
     }
 
     private void CapturePackSelection(string theme, string suffix, string name, string? filter, BindingTrace trace)
@@ -1003,7 +1199,7 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
             var browser = CaptureSurface.Elements(_main).OfType<PackFileBrowserView>().Single(control => control.IsVisible);
             var tree = (TreeView)browser.FindName("tvParameters");
             row = CaptureSurface.Elements(tree).OfType<TreeViewItem>().First(item =>
-                CaptureSurface.Elements(item).OfType<TextBlock>().Any(label => label.IsVisible && label.Text.Trim() == $"[{suffix}]"));
+                item.DataContext is RootTreeNode root && (suffix == "当前" ? root.IsMainEditabelPack : root.Owner.IsReadOnly));
             row.SetCurrentValue(TreeViewItem.IsSelectedProperty, true);
             if (!row.IsSelected)
                 throw new InvalidOperationException($"The pack tree did not select [{suffix}].");
@@ -1040,6 +1236,10 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
             inspect?.Invoke(window);
 
             var nodes = CaptureSurface.Elements(window).ToArray();
+            VerifyViewportGrids(nodes, true, name);
+            foreach (var band in nodes.Where(n => n is ToolBar || n.Name == "AppearanceSceneTools"))
+                if (CaptureSurface.Elements(band).OfType<Separator>().Any(s => s.IsVisible))
+                    throw new InvalidOperationException($"Visible toolbar divider in {name} ({band.Name}).");
             if (expectedView != null && !nodes.Any(node => expectedView.IsInstanceOfType(node) && node.IsVisible))
                 throw new InvalidOperationException($"The editor did not materialize its registered view {expectedView.FullName}.");
 
@@ -1066,6 +1266,8 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
                 else if (!documents && !dialogBatch)
                     CaptureCloseups(theme, name, nodes);
             }
+            if (theme == "dark" && (visual || batch))
+                CheckScenePanels(window, name);
             if (_windowErrors.Count > 0)
                 error = string.Join(Environment.NewLine, _windowErrors.Distinct());
         }
@@ -1185,7 +1387,7 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
                     var firstFields = CaptureSurface.Elements(cards[2]).OfType<AeAttribute>().Where(field => field.IsVisible).Take(3).ToArray();
                     if (firstFields.Length != 3 || firstFields.Any(field =>
                         field.FindName("Text") is not TextBlock caption || DockPanel.GetDock(caption) != Dock.Left))
-                        throw new InvalidOperationException("The standard-width emissive texture and direction captions did not stay inline.");
+                        throw new InvalidOperationException($"The standard-width emissive texture and direction captions did not stay inline. Inspector {InspectorBody().ActualWidth}, fields {string.Join(", ", firstFields.Select(f => f.ActualWidth))}.");
                     var error = CaptureSurface.Elements(cards[1]).OfType<TextBox>().Single(box =>
                         Validation.GetHasError(box) && box.DataContext is ShaderTextureViewModel);
                     if (Validation.GetErrorTemplate(error) != null ||
@@ -1231,8 +1433,8 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
     {
         var grid = (Grid)VisibleView("KitbasherView").Content;
         var splitter = grid.Children.OfType<GridSplitter>().Single(item => Grid.GetRow(item) == 3);
-        if (grid.RowDefinitions.Count != 5 || splitter.ResizeBehavior != GridResizeBehavior.PreviousAndNext)
-            throw new InvalidOperationException("The Kitbash splitter lost its native five-row layout.");
+        if (grid.RowDefinitions.Count != 7 || splitter.ResizeBehavior != GridResizeBehavior.PreviousAndNext)
+            throw new InvalidOperationException("The floating Kitbash inspector lost its row splitter.");
         var rows = grid.RowDefinitions.Cast<RowDefinition>().Select(row => row.Height).ToArray();
         try
         {
@@ -1302,6 +1504,7 @@ internal sealed partial class RenderRun(string hostBin, string pluginBin, string
         _settingsType.GetProperty("Enabled")!.SetValue(settings, enabled);
         _theme.GetType().GetMethod("Apply")!.Invoke(_theme, [settings]);
         CaptureSurface.Pump();
+        VerifyViewportGrids(CaptureSurface.Elements(_main), enabled);
         if (enabled)
             DemandActiveTheme();
         else

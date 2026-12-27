@@ -63,6 +63,7 @@ internal sealed class ThemeOverlay
     public void Restore(IReadOnlyDictionary<string, Color> nativeBrushes)
     {
         Styles.KeyboardFocus.Restore();
+        Styles.ViewportGrids.Restore();
         Styles.Windows.Restore();
         Styles.VisualEditors.Restore();
         Styles.DocumentEditors.Restore();

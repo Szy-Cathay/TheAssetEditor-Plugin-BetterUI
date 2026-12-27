@@ -25,19 +25,25 @@ internal sealed class ThemeStyles(HostTheme host, ThemeBrushState state)
             Source = new Uri("/BetterUI;component/Theme/DocumentEditorTemplates.xaml", UriKind.Relative),
     });
     public ControlTemplate DocumentTemplate(string key) => (ControlTemplate)_documentTemplates.Value[key];
+    public DataTemplate DocumentDataTemplate(string key) => (DataTemplate)_documentTemplates.Value[key];
+    public ItemsPanelTemplate AudioLanguagePanel => (ItemsPanelTemplate)_documentTemplates.Value["AudioLanguages"];
     private readonly Lazy<ResourceDictionary> _dialogTemplates = new(() => new ResourceDictionary
     {
             Source = new Uri("/BetterUI;component/Theme/DialogTemplates.xaml", UriKind.Relative),
     });
     public DataTemplate DialogDataTemplate(string key) => (DataTemplate)_dialogTemplates.Value[key];
+    public ControlTemplate DialogTemplate(string key) => (ControlTemplate)_dialogTemplates.Value[key];
     private readonly ResourceDictionary _visualTemplates = new()
     {
         Source = new Uri("/BetterUI;component/Theme/VisualEditorTemplates.xaml", UriKind.Relative),
     };
     public ControlTemplate VisualTemplate(string key) => (ControlTemplate)_visualTemplates[key];
+    public DataTemplate VisualDataTemplate(string key) => (DataTemplate)_visualTemplates[key];
     private PackLabelStyles? _packLabels;
     public PackLabelStyles PackLabels => _packLabels ??= new PackLabelStyles(this);
     public CodeEditorStyles CodeEditors { get; } = new();
+    private ViewportGridStyles? _viewportGrids;
+    public ViewportGridStyles ViewportGrids => _viewportGrids ??= new(this);
     private SplitterStyles? _splitters;
     public SplitterStyles Splitters => _splitters ??= new(this);
     private WindowChromeStyles? _windows;
@@ -52,6 +58,21 @@ internal sealed class ThemeStyles(HostTheme host, ThemeBrushState state)
     };
 
     public ControlTemplate WorkspaceTemplate(string name) => (ControlTemplate)_workspaceTemplates[name];
+    public ItemsPanelTemplate MainStatusColumns => (ItemsPanelTemplate)_workspaceTemplates["MainStatusColumns"];
+    private readonly ResourceDictionary _packTemplates = new()
+    {
+        Source = new Uri("/BetterUI;component/Theme/PackTreeTemplates.xaml", UriKind.Relative),
+    };
+    public ControlTemplate PackTemplate(string name) => (ControlTemplate)_packTemplates[name];
+
+    public Style ExtendPackTree(Style original) => Extend(original, active =>
+    {
+        ControlMetrics(active);
+        active.Setters.Add(new Setter(Control.TemplateProperty, PackTemplate("PackItem")));
+        active.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.Normal));
+        active.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(0)));
+        active.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(0)));
+    });
     public KeyboardFocusAppearance KeyboardFocus { get; } = new();
     private Style? _focusVisual;
     public Style KeyboardFocusVisual => _focusVisual ??= CreateFocusVisual();
@@ -84,6 +105,7 @@ internal sealed class ThemeStyles(HostTheme host, ThemeBrushState state)
     public ItemsPanelTemplate AnimationItemsPanel(string name) => (ItemsPanelTemplate)_animationTemplates[name];
 
     public ControlTemplate KitbashTemplate(string name) => (ControlTemplate)_kitbashTemplates[name];
+    public Style KitbashPanelHandleStyle => (Style)_kitbashTemplates["PanelHandle"];
     public Style KitbashTabStyle => (Style)_kitbashTemplates["InspectorTab"];
     public DataTemplate KitbashFieldLabel => (DataTemplate)_kitbashTemplates["FieldLabel"];
     private readonly Lazy<ResourceDictionary> _menuTemplates = new(() => new ResourceDictionary
@@ -91,6 +113,7 @@ internal sealed class ThemeStyles(HostTheme host, ThemeBrushState state)
             Source = new Uri("/BetterUI;component/Theme/MenuTemplates.xaml", UriKind.Relative),
     });
     internal ControlTemplate CompactMenuItemTemplate => (ControlTemplate)_menuTemplates.Value["CompactMenuItem"];
+    internal DataTemplate NodeMenuHeader => (DataTemplate)_menuTemplates.Value["NodeMenuHeader"];
 
     public void Install(ResourceDictionary resources)
     {
@@ -141,11 +164,15 @@ internal sealed class ThemeStyles(HostTheme host, ThemeBrushState state)
 
         Add(resources, typeof(Menu), style => ControlMetrics(style));
         Add(resources, typeof(MenuItem), style => ControlMetrics(style, "MenuPadding", "RowHeight"));
-        Add(resources, typeof(ContextMenu), style =>
+        var context = new Style(typeof(ContextMenu), Extend((Style)host.Controls[typeof(ContextMenu)], style =>
         {
             ControlMetrics(style);
             SetTemplate(style, "ContextMenuChrome");
-        });
+        }));
+        // Scope the separator key to context menus. The main Tools category headers
+        // explicitly share this key with ordinary menu dividers.
+        context.Resources.Add(MenuItem.SeparatorStyleKey, HiddenSeparator(MenuItem.SeparatorStyleKey));
+        resources.Add(typeof(ContextMenu), context);
         Add(resources, typeof(TreeView), style => ControlMetrics(style));
         resources.Add(typeof(PackFileBrowserView), PackLabels.CreateStyle());
         Add(resources, typeof(TreeViewItem), style => ContainerMetrics(style, typeof(TreeViewItem)));
@@ -205,9 +232,7 @@ internal sealed class ThemeStyles(HostTheme host, ThemeBrushState state)
         Add(resources, ToolBar.RadioButtonStyleKey, style => Choice(style, "RadioChrome"));
         Add(resources, ToolBar.ComboBoxStyleKey, style => Input(style), withComboPopup: true);
         Add(resources, ToolBar.TextBoxStyleKey, style => Input(style, "TextChrome"));
-        var toolbarSeparator = Application.Current.TryFindResource(ToolBar.SeparatorStyleKey) as Style
-            ?? (Style)host.Controls[typeof(Separator)];
-        resources.Add(ToolBar.SeparatorStyleKey, Extend(toolbarSeparator, change => SetTemplate(change, "ToolSeparator")));
+        resources.Add(ToolBar.SeparatorStyleKey, HiddenSeparator(ToolBar.SeparatorStyleKey));
 
         // Preserve the identity of these behavior-bearing resources for views that reference them explicitly.
         var nativeWindowStyle = (Style)host.Controls["CustomWindowStyle"];
@@ -247,13 +272,10 @@ internal sealed class ThemeStyles(HostTheme host, ThemeBrushState state)
             active.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(0)));
             active.Setters.Add(Resource(Control.ForegroundProperty, "Muted"));
         }));
-        foreach (var property in new[] { TabItem.IsSelectedProperty, UIElement.IsMouseOverProperty })
-        {
-            var current = WhenActive();
-            current.Conditions.Add(new Condition(new Binding(property.Name) { RelativeSource = RelativeSource.Self }, true));
-            current.Setters.Add(Resource(Control.ForegroundProperty, "Text"));
-            result.Triggers.Add(current);
-        }
+        var current = WhenActive();
+        current.Conditions.Add(new Condition(new Binding(nameof(TabItem.IsSelected)) { RelativeSource = RelativeSource.Self }, true));
+        current.Setters.Add(Resource(Control.ForegroundProperty, "Text"));
+        result.Triggers.Add(current);
         result.Seal();
         return result;
     }
@@ -363,6 +385,10 @@ internal sealed class ThemeStyles(HostTheme host, ThemeBrushState state)
         else
             ControlMetrics(trigger, "RowPadding", "RowHeight");
     }
+
+    private Style HiddenSeparator(ResourceKey key) =>
+        Extend(Application.Current.TryFindResource(key) as Style ?? (Style)host.Controls[typeof(Separator)],
+            change => change.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Collapsed)));
 
     private void Add(ResourceDictionary resources, object key, Action<DataTrigger> configure, bool withComboPopup = false)
     {

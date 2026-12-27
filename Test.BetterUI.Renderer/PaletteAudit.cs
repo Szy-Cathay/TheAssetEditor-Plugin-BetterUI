@@ -69,6 +69,8 @@ internal static class PaletteAudit
 
     private static Color? Background(FrameworkElement element, bool onOwnSurface)
     {
+        if (element.Name == "AppearanceKitbashStats")
+            return CaptureSurface.SceneBehind(element);
         for (var current = onOwnSurface ? element : VisualTreeHelper.GetParent(element);
              current is FrameworkElement frame; current = VisualTreeHelper.GetParent(frame))
         {

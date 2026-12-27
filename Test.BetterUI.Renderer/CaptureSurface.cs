@@ -16,6 +16,26 @@ internal static class CaptureSurface
         .GetField("_cachedRenderTarget", BindingFlags.Instance | BindingFlags.NonPublic)
         ?? throw new MissingFieldException(typeof(D3D11Host).FullName, "_cachedRenderTarget");
 
+    internal static RenderTarget2D SceneTarget(D3D11Host viewport) =>
+        (RenderTarget2D?)RenderTargetField.GetValue(viewport) ?? throw new InvalidOperationException("No scene target.");
+
+    // The readout overlays the D3D image, not the workspace's theme brush.
+    internal static Color SceneBehind(FrameworkElement readout)
+    {
+        var scene = Elements(readout.Parent).OfType<D3D11Host>().Single();
+        var target = (RenderTarget2D)RenderTargetField.GetValue(scene)!;
+        var position = readout.TranslatePoint(new Point(), scene);
+        var sample = new Microsoft.Xna.Framework.Rectangle(
+            (int)(position.X * target.Width / scene.ActualWidth), (int)(position.Y * target.Height / scene.ActualHeight),
+            (int)(readout.ActualWidth * target.Width / scene.ActualWidth), (int)(readout.ActualHeight * target.Height / scene.ActualHeight));
+        var pixels = new uint[sample.Width * sample.Height];
+        target.GetData(0, sample, pixels, 0, pixels.Length);
+        // Inspect the bright end of the background, excluding thin grid and axis lines.
+        var pixel = pixels.OrderBy(x => (x >> 16 & 255) * 2126 + (x >> 8 & 255) * 7152 + (x & 255) * 722)
+            .ElementAt(pixels.Length * 95 / 100);
+        return Color.FromRgb((byte)(pixel >> 16), (byte)(pixel >> 8), (byte)pixel);
+    }
+
     public static void ShowOffscreen(Window window, double? width = null, double? height = null)
     {
         window.ShowInTaskbar = false;
@@ -35,7 +55,9 @@ internal static class CaptureSurface
 
     public static void ShowDialogOffscreen(Window window)
     {
-        if (window.GetType().Name == "SettingsWindow")
+        // General determines the actual dialog size before the host freezes it on ContentRendered.
+        // Other pages captured directly have no General layout pass to size them.
+        if (window.GetType().Name == "SettingsWindow" && DialogCases.SettingsTabs(window).Outer.SelectedIndex > 0)
         {
             window.MaxHeight = Math.Max(window.MaxHeight, 700);
             ShowOffscreen(window, 960, 700);

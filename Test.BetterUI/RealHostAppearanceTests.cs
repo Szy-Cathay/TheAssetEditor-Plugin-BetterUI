@@ -28,11 +28,11 @@ public class RealHostAppearanceTests
     [TestCase("TextEditor", 4)]
     [TestCase("AnimationPack", 2)]
     [TestCase("MetaEditor", 2)]
-    [TestCase("AudioEditor", 2)]
+    [TestCase("AudioEditor", 8)]
     [TestCase("AudioExplorer", 2)]
     [TestCase("CampaignAnimSet", 2)]
-    [TestCase("MusicProject", 4)]
-    [TestCase("MusicDat", 2)]
+    [TestCase("MusicProject", 28)]
+    [TestCase("MusicDat", 20)]
     [TestCase("AnimationBatchExporter", 2)]
     public Task Document_editor_opens_with_appearance_enabled_and_restores_native_layout(string view, int renders) =>
         Run("--batch3a", view, renders);
@@ -96,6 +96,8 @@ public class RealHostAppearanceTests
         var names = checks.Select(check => check.GetProperty("Editor").GetString());
         if (suite is "--batch3a" or "--batch3b")
         {
+            if (view == "SettingsWindow" && Version.Parse(report.RootElement.GetProperty("Host").GetString()!) >= new Version(0, 81))
+                closeups = 14;
             var cases = report.RootElement.GetProperty("Cases").EnumerateArray().ToArray();
             var restores = report.RootElement.GetProperty("NativeRestores").EnumerateArray().ToArray();
             Assert.Multiple(() =>
@@ -105,8 +107,28 @@ public class RealHostAppearanceTests
                 Assert.That(cases.All(item => item.GetProperty("Width").GetInt32() == 1600 &&
                     item.GetProperty("Height").GetInt32() == 900 && item.GetProperty("LayoutIssues").GetArrayLength() == 0 &&
                     item.GetProperty("PaletteIssues").GetArrayLength() == 0), Is.True, diagnostics);
-                Assert.That(restores, Has.Length.EqualTo(cases.Length));
-                Assert.That(checks, Has.Length.EqualTo(cases.Length));
+                // Empty audio previews check layout in Capture. Only loaded views run the restore cycle.
+                var previews = cases.Where(item => item.GetProperty("Name").GetString()!
+                    .StartsWith("AudioEditor-Empty-", StringComparison.Ordinal)).ToArray();
+                Assert.That(previews, Has.Length.EqualTo(view == "AudioEditor" ? 6 : 0));
+                var expected = cases.Except(previews).Select(item =>
+                    (item.GetProperty("Theme").GetString(), item.GetProperty("Name").GetString())).ToList();
+                static (string?, string?) Key(JsonElement check) =>
+                    (check.GetProperty("Theme").GetString(), check.GetProperty("Editor").GetString());
+                Assert.That(restores.Select(Key), Is.EquivalentTo(expected));
+                // The editor and its embedded/standalone controls report separate interaction checks.
+                if (view == "TextEditor")
+                    foreach (var theme in new[] { "dark", "light" })
+                        foreach (var editor in new[] { "TextEditor", "TextStandalone", "TextEditor-Twui" })
+                            expected.Add((theme, "Text controls " + editor));
+                if (view == "MetaEditor")
+                {
+                    expected.Add(("dark", "Metadata controls cn"));
+                    expected.Add(("dark", "Metadata controls en"));
+                    expected.Add(("dark", "Metadata controls fr"));
+                    expected.Add(("light", "Metadata controls cn"));
+                }
+                Assert.That(checks.Select(Key), Is.EquivalentTo(expected));
                 Assert.That(restores.Concat(checks).All(item => item.GetProperty("Issues").GetArrayLength() == 0), Is.True, diagnostics);
             });
             return;
@@ -169,7 +191,7 @@ public class RealHostAppearanceTests
         }
         Assert.Multiple(() =>
         {
-            Assert.That(report.RootElement.GetProperty("Cases").GetArrayLength(), Is.EqualTo(20));
+            Assert.That(report.RootElement.GetProperty("Cases").GetArrayLength(), Is.EqualTo(22));
             Assert.That(report.RootElement.GetProperty("NativeRestores").GetArrayLength(), Is.EqualTo(3));
             Assert.That(report.RootElement.GetProperty("Closeups").GetArrayLength(), Is.EqualTo(8));
             Assert.That(report.RootElement.GetProperty("Cases").EnumerateArray().Count(item =>
@@ -177,7 +199,8 @@ public class RealHostAppearanceTests
             Assert.That(names, Is.SupersetOf(new[]
             {
                 "Live material ownership", "Inspector transition frames", "Workspace splitter drag and window resize",
-                "Inspector tabs survive mesh and shader changes",
+                "Workspace tabs inside card", "Kitbash floating panel arrows and persistence",
+                "Kitbash axis hit tests and six view events", "Inspector tabs survive mesh and shader changes",
                 "Horizontal inspector splitter moves both ways with no tab gap",
                 "Dropdown selected pill and distinct pointer hover", "Rounded material cards and single validation outline",
                 "Rounded gutter edges on hover and drag", "Editable attachment and native animation transport and browser",

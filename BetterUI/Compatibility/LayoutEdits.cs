@@ -14,11 +14,29 @@ internal sealed class LayoutEdits
     public void Set(DependencyObject element, DependencyProperty property, object? value) =>
         Change(element, property, () => element.SetValue(property, value));
 
+    public void RegularHeadings(IEnumerable<FrameworkElement> fields)
+    {
+        foreach (var title in fields.OfType<TextBlock>().Where(text => text.FontWeight >= FontWeights.SemiBold))
+            Set(title, TextBlock.FontWeightProperty, FontWeights.Normal);
+    }
+
     public void Resource(FrameworkElement element, DependencyProperty property, string resource) =>
         Change(element, property, () => element.SetResourceReference(property, resource));
 
     public void Bind(DependencyObject element, DependencyProperty property, BindingBase binding) =>
         Change(element, property, () => BindingOperations.SetBinding(element, property, binding));
+
+    public void Rebind(DependencyObject element, DependencyProperty property, BindingBase binding)
+    {
+        if (BindingOperations.GetBindingBase(element, property) is not { } original || !_properties.Add((element, property)))
+            return;
+        _undo.Add(() =>
+        {
+            if (BindingOperations.GetBindingBase(element, property) == binding)
+                BindingOperations.SetBinding(element, property, original);
+        });
+        BindingOperations.SetBinding(element, property, binding);
+    }
 
     public void SubstituteBinding(DependencyObject element, DependencyProperty property, object value)
     {
@@ -96,6 +114,48 @@ internal sealed class LayoutEdits
         }
         else
             Set(element, UIElement.VisibilityProperty, Visibility.Collapsed);
+    }
+
+    public void CompactMenu(Menu menu, string toolsHeader)
+    {
+        // Leave the Tools categories intact, including their native section headings.
+        foreach (var header in menu.Items.OfType<MenuItem>())
+            if (!Equals(header.Header, toolsHeader))
+                CompactRows(header);
+
+        void CompactRows(MenuItem parent)
+        {
+            // Keep plugin insertion anchors and command order. A local Visibility binding
+            // would otherwise show the separator again when direct Pack editing changes.
+            foreach (var item in parent.Items)
+                if (item is Separator line)
+                {
+                    if (BindingOperations.IsDataBound(line, UIElement.VisibilityProperty))
+                        SubstituteBinding(line, UIElement.VisibilityProperty, Visibility.Collapsed);
+                    else
+                        Collapse(line);
+                }
+                else if (item is MenuItem child)
+                    CompactRows(child);
+        }
+    }
+
+    public void CompactNodeMenu(TreeView tree, DataTemplate header)
+    {
+        // Both AE trees use null entries rendered as full MenuItem rows, not Separator items.
+        if (tree.Resources["NodeContextMenu"] is not ContextMenu { ItemContainerStyle: { } native } menu ||
+            menu.Resources["MenuSeparatorTemplate"] is not ControlTemplate)
+            return;
+        var rows = new Style(typeof(MenuItem), native);
+        var separator = new DataTrigger { Binding = new Binding(), Value = null };
+        separator.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Collapsed));
+        rows.Triggers.Add(separator);
+        if (menu.DisplayMemberPath == "Name" && menu.ItemTemplate == null)
+        {
+            Set(menu, ItemsControl.DisplayMemberPathProperty, "");
+            Set(menu, ItemsControl.ItemTemplateProperty, header);
+        }
+        Set(menu, ItemsControl.ItemContainerStyleProperty, rows);
     }
 
     private void Change(DependencyObject element, DependencyProperty property, Action update)

@@ -2,7 +2,7 @@ using Editors.Appearance.Compatibility;
 
 namespace Test.Appearance;
 
-public class WorkspaceAccentRuleTests
+public class WorkspaceSurfaceLayoutTests
 {
     [TestCase(300.35, 1)]
     [TestCase(300.35, 1.25)]
@@ -10,7 +10,7 @@ public class WorkspaceAccentRuleTests
     [TestCase(300.35, 2)]
     public void Scope_rounds_to_the_splitter_within_one_physical_pixel(double splitter, double dpi)
     {
-        var width = WorkspaceAccentRule.ScopeWidth(800, splitter, dpi);
+        var width = WorkspaceSurfaceLayout.ScopeWidth(800, splitter, dpi);
         Assert.That(Math.Abs(width - splitter) * dpi, Is.LessThanOrEqualTo(1));
     }
 
@@ -19,9 +19,9 @@ public class WorkspaceAccentRuleTests
     {
         Assert.Multiple(() =>
         {
-            Assert.That(WorkspaceAccentRule.ScopeWidth(800, null, 1.25), Is.EqualTo(800));
-            Assert.That(WorkspaceAccentRule.ScopeWidth(800, -8, 1.25), Is.Zero);
-            Assert.That(WorkspaceAccentRule.ScopeWidth(800, 990, 1.25), Is.EqualTo(800));
+            Assert.That(WorkspaceSurfaceLayout.ScopeWidth(800, null, 1.25), Is.EqualTo(800));
+            Assert.That(WorkspaceSurfaceLayout.ScopeWidth(800, -8, 1.25), Is.Zero);
+            Assert.That(WorkspaceSurfaceLayout.ScopeWidth(800, 990, 1.25), Is.EqualTo(800));
         });
     }
 }

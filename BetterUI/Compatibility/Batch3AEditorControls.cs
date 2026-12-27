@@ -20,7 +20,7 @@ internal sealed partial class Batch3AEditorStyles
                 _edits.Set(combo, FrameworkElement.WidthProperty, size);
         }
 
-        private void Selection(ItemsControl list, bool unknownFiles = false, bool well = false)
+        private void Selection(ItemsControl list, ControlTemplate? itemTemplate = null)
         {
             var tree = list is TreeView;
             var native = list.ItemContainerStyle;
@@ -28,25 +28,16 @@ internal sealed partial class Batch3AEditorStyles
             var rows = new Style(type, native ?? list.TryFindResource(type) as Style);
             var multiSelect = list.GetType() != typeof(TreeView) && tree;
             if (!multiSelect && list is not ListView { View: GridView })
-                rows.Setters.Add(new Setter(Control.TemplateProperty, theme.VisualTemplate(tree ? "VisualTreeItem" : "VisualListItem")));
+                rows.Setters.Add(new Setter(Control.TemplateProperty, itemTemplate ?? theme.VisualTemplate(tree ? "VisualTreeItem" : "VisualListItem")));
             rows.Setters.Add(new Setter(FrameworkElement.FocusVisualStyleProperty, theme.KeyboardFocusVisual));
             rows.Setters.Add(new Setter(FrameworkElement.MinHeightProperty, 25d));
             rows.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(0)));
             if (tree && !multiSelect)
                 rows.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(7, 0, 6, 0)));
 
-            if (unknownFiles)
-                foreach (var (value, color) in new[] { (false, "Appearance.Text"), (true, "Appearance.Warning") })
-                {
-                    var trigger = new DataTrigger { Binding = new Binding("IsUnknownFile"), Value = value };
-                    trigger.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension(color)));
-                    rows.Triggers.Add(trigger);
-                }
-
             _edits.OverrideResourceValue(list, ItemsControl.ItemContainerStyleProperty, rows);
             if (list is not ListView { View: GridView })
-                _edits.OverrideResourceValue(list, Control.TemplateProperty, well ? theme.DocumentTemplate("DocumentListWell") :
-                    theme.VisualTemplate(tree ? "VisualTree" : "VisualList"));
+                _edits.OverrideResourceValue(list, Control.TemplateProperty, theme.VisualTemplate(tree ? "VisualTree" : "VisualList"));
             _edits.OverrideResourceValue(list, Control.BackgroundProperty, Brushes.Transparent);
             _edits.OverrideResourceValue(list, Control.BorderThicknessProperty, new Thickness(0));
         }
@@ -58,16 +49,18 @@ internal sealed partial class Batch3AEditorStyles
             _edits.Set(scroll, Control.PaddingProperty, padding);
         }
 
-        private void Table(DataGrid table)
+        private void Table(DataGrid table, bool campaign = false)
         {
             _edits.OverrideResourceValue(table, Control.BackgroundProperty, Brushes.Transparent);
             _edits.OverrideResourceValue(table, Control.BorderThicknessProperty, new Thickness(0));
             _edits.Set(table, DataGrid.GridLinesVisibilityProperty, DataGridGridLinesVisibility.None);
-            _edits.Set(table, DataGrid.MinRowHeightProperty, 25d);
+            _edits.Set(table, DataGrid.MinRowHeightProperty, campaign ? 28d : 25d);
             _edits.Set(table, FrameworkElement.FocusVisualStyleProperty, theme.KeyboardFocusVisual);
 
             var native = table.RowStyle ?? table.TryFindResource(typeof(DataGridRow)) as Style;
             var row = new Style(typeof(DataGridRow), native);
+            if (campaign)
+                row.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(0, 1, 0, 1)));
             row.Setters.Add(new Setter(Control.TemplateProperty, theme.DocumentTemplate("DocumentTableRow")));
             row.Setters.Add(new Setter(Control.BackgroundProperty, Brushes.Transparent));
             row.Setters.Add(new Setter(FrameworkElement.FocusVisualStyleProperty, theme.KeyboardFocusVisual));
@@ -76,6 +69,7 @@ internal sealed partial class Batch3AEditorStyles
 
         private void StyleMusicContent(FrameworkElement root)
         {
+            var script = view.GetType().FullName == MusicDat;
             foreach (var item in Nodes(root).ToArray())
                 switch (item)
                 {
@@ -84,13 +78,14 @@ internal sealed partial class Batch3AEditorStyles
                     case ListBox list: Selection(list); break;
                     case ComboBox combo: Combo(combo); break;
                     case TabControl tabs:
-                        _edits.OverrideResourceValue(tabs, Control.TemplateProperty, theme.AnimationTemplate("InspectorContentTabs"));
+                        _edits.OverrideResourceValue(tabs, Control.TemplateProperty, script
+                            ? theme.DocumentTemplate("MusicDatTabs") : theme.AnimationTemplate("InspectorContentTabs"));
                         _edits.OverrideResourceValue(tabs, ItemsControl.ItemsPanelProperty, theme.AnimationItemsPanel("InspectorTabPanel"));
                         foreach (var tab in tabs.Items.OfType<TabItem>())
                             _edits.OverrideResourceValue(tab, FrameworkElement.StyleProperty, theme.KitbashTabStyle);
                         break;
                     case TextBox text when text.IsReadOnly:
-                        _edits.OverrideResourceValue(text, Control.TemplateProperty, theme.DocumentTemplate("DocumentCode"));
+                        _edits.OverrideResourceValue(text, Control.TemplateProperty, theme.DocumentTemplate(script ? "MusicDatCode" : "DocumentCode"));
                         _edits.Set(text, FrameworkElement.FocusVisualStyleProperty, theme.KeyboardFocusVisual);
                         _edits.Resource(text, Control.ForegroundProperty, "Appearance.Code.Text");
                         break;
@@ -116,10 +111,18 @@ internal sealed partial class Batch3AEditorStyles
                         continue;
                     switch (item)
                     {
+                        case ICSharpCode.AvalonEdit.Editing.LineNumberMargin numbers when view.GetType().FullName == AnimationPack:
+                            Apply(numbers, edits => edits.Set(numbers, FrameworkElement.MarginProperty, new Thickness(0, 0, 6, 0)));
+                            break;
+                        case Border { Name: "SelectionPill" or "AppearanceVisualListSelectionPill" } pill
+                            when view.GetType().FullName == AudioExplorer:
+                            Apply(pill, edits => edits.Set(pill, UIElement.VisibilityProperty, Visibility.Collapsed));
+                            break;
                         case DataGridCell cell:
                             Apply(cell, edits =>
                             {
-                                edits.OverrideResourceValue(cell, Control.TemplateProperty, theme.DocumentTemplate("DocumentTableCell"));
+                                edits.OverrideResourceValue(cell, Control.TemplateProperty, theme.DocumentTemplate(
+                                    view.GetType().FullName == Campaign ? "CampaignCell" : "DocumentTableCell"));
                                 edits.Set(cell, FrameworkElement.FocusVisualStyleProperty, theme.KeyboardFocusVisual);
                             });
                             break;

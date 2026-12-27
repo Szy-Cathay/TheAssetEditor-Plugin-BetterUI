@@ -344,17 +344,6 @@
         </ControlTemplate.Triggers>
     </ControlTemplate>
 
-    <ControlTemplate x:Key="ToolSeparator" TargetType="{x:Type Separator}">
-        <Border x:Name="Line" Background="{DynamicResource Appearance.Border}"
-                Width="1" Margin="3,2" SnapsToDevicePixels="True" />
-        <ControlTemplate.Triggers>
-            <DataTrigger Binding="{Binding Orientation, RelativeSource={RelativeSource AncestorType={x:Type ToolBar}}}" Value="Vertical">
-                <Setter TargetName="Line" Property="Width" Value="Auto" />
-                <Setter TargetName="Line" Property="Height" Value="1" />
-            </DataTrigger>
-        </ControlTemplate.Triggers>
-    </ControlTemplate>
-
     <ControlTemplate x:Key="CheckChrome" TargetType="{x:Type CheckBox}">
         <Border x:Name="Chrome" CornerRadius="5" Padding="{TemplateBinding Padding}" Background="Transparent">
             <DockPanel LastChildFill="True">

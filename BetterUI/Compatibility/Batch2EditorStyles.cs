@@ -18,7 +18,7 @@ internal sealed partial class Batch2EditorStyles(ThemeStyles theme)
     private const string Bmd = "Editors.BmdEditor.Views.BmdEditorView";
     private const string Csc = "Editors.CscEditor.Views.CscEditorView";
     private const string Vfx = "Editors.VfxEditor.Views.VfxEditorView";
-    private const string Texture = "TextureEditor.Views.TexturePreviewView";
+    internal const string Texture = "TextureEditor.Views.TexturePreviewView";
     private const string Twui = "Editors.Twui.Editor.Presentation.TwuiMainView";
     private readonly Dictionary<UserControl, EditorLayout> _views = [];
     private readonly HashSet<UserControl> _applying = [];
@@ -271,19 +271,13 @@ internal sealed partial class Batch2EditorStyles(ThemeStyles theme)
             _layout.OverrideResourceValue(bar, Control.BorderThicknessProperty, new Thickness(0));
             _layout.OverrideResourceValue(bar, Control.BackgroundProperty, Brushes.Transparent);
             foreach (var separator in bar.Items.OfType<Separator>())
-            {
-                _layout.Set(separator, FrameworkElement.LayoutTransformProperty, Transform.Identity);
-                _layout.Set(separator, FrameworkElement.MarginProperty,
-                    vertical ? new Thickness(0, 4, 0, 6) : new Thickness(5, 0, 5, 0));
-                _layout.OverrideResourceValue(separator, Control.TemplateProperty,
-                    theme.KitbashTemplate(vertical ? "ToolbarHorizontalRule" : "ToolbarVerticalRule"));
-            }
+                _layout.Collapse(separator);
         }
 
         private void ToolbarMenu(Menu menu)
         {
             _layout.Set(menu, FrameworkElement.MinHeightProperty, 0d);
-            _layout.Set(menu, FrameworkElement.HeightProperty, 24d);
+            _layout.Set(menu, FrameworkElement.HeightProperty, view.GetType().FullName is Bmd or Csc ? 28d : 24d);
             _layout.Set(menu, FrameworkElement.MarginProperty, new Thickness(4, 0, 0, 0));
             _layout.Set(menu, Control.PaddingProperty, new Thickness(0));
             var item = menu.Items.OfType<MenuItem>().Single();
@@ -306,17 +300,6 @@ internal sealed partial class Batch2EditorStyles(ThemeStyles theme)
             _layout.Set(button, FrameworkElement.MinHeightProperty, 0d);
             _layout.Set(button, FrameworkElement.MarginProperty, vertical ? new Thickness(0, 0, 0, 2) : new Thickness(0, 0, 1, 0));
             _layout.Set(button, ToolTipService.ShowOnDisabledProperty, true);
-        }
-
-        private void ToolbarRule(DockPanel panel, int index)
-        {
-            var line = new Border
-            {
-                Name = "AppearanceVisualToolDivider", Height = 1, IsHitTestVisible = false, SnapsToDevicePixels = true,
-            };
-            line.SetResourceReference(Border.BackgroundProperty, "Appearance.Divider");
-            DockPanel.SetDock(line, Dock.Top);
-            _layout.Add(panel, line, index);
         }
 
         private void Icon(ButtonBase button, MaterialIconKind kind, LayoutEdits edits, string? playing = null,

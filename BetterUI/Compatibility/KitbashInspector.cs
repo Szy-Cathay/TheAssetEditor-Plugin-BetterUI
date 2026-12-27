@@ -62,6 +62,9 @@ internal sealed class KitbashInspector(ThemeStyles theme)
     {
         switch (element)
         {
+            case TextBlock or Label when (FontWeight)element.GetValue(TextBlock.FontWeightProperty) >= FontWeights.SemiBold:
+                _layout.Set(element, TextBlock.FontWeightProperty, FontWeights.Normal);
+                break;
             case Panel panel:
                 foreach (var child in panel.Children.OfType<FrameworkElement>().ToArray())
                 {
@@ -269,7 +272,7 @@ internal sealed class KitbashInspector(ThemeStyles theme)
             var label = FieldText(string.Empty);
             label.SetBinding(TextBlock.TextProperty, new Binding(nameof(Label.Content)) { Source = caption });
             label.SetResourceReference(TextBlock.ForegroundProperty, "Appearance.Text");
-            label.FontWeight = FontWeights.SemiBold;
+            label.FontWeight = FontWeights.Normal;
             _layout.Set(section, HeaderedContentControl.HeaderProperty, label);
         }
     }

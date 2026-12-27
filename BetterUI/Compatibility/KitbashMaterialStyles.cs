@@ -96,8 +96,11 @@ internal sealed class KitbashMaterialStyles(ThemeStyles theme)
                 edits.OverrideResourceValue(label, Control.BackgroundProperty, Brushes.Transparent);
                 edits.Set(label, FrameworkElement.WidthProperty, double.NaN);
                 edits.Set(label, Control.PaddingProperty, new Thickness(0));
-                edits.Set(label, Control.FontWeightProperty, FontWeights.SemiBold);
+                edits.Set(label, Control.FontWeightProperty, FontWeights.Normal);
                 edits.Resource(label, Control.ForegroundProperty, "Appearance.Text");
+                break;
+            case TextBlock title:
+                edits.Set(title, TextBlock.FontWeightProperty, FontWeights.Normal);
                 break;
             case Separator divider:
                 edits.Set(divider, UIElement.VisibilityProperty, Visibility.Collapsed);

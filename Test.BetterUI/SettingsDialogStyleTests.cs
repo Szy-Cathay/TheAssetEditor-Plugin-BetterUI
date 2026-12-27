@@ -14,6 +14,93 @@ namespace Test.Appearance;
 
 public partial class ThemeTests
 {
+    [TestCase(AppearanceDensity.Compact, 90)]
+    [TestCase(AppearanceDensity.Standard, 100)]
+    [TestCase(AppearanceDensity.Comfortable, 125)]
+    public void Settings_actions_size_together_and_restore_the_native_layout(AppearanceDensity density, int scale)
+    {
+        Apply(new AppearanceSettings { Density = density, FontScale = scale });
+        var window = new SettingsWindow
+        {
+            ShowInTaskbar = false, ShowActivated = false, WindowStartupLocation = System.Windows.WindowStartupLocation.Manual,
+            Left = -24000, Top = -24000,
+        };
+        var (root, tabs, _) = SettingsTree(window);
+        var save = SaveButton(root);
+        var originalWidth = save.Width;
+        // The pinned 0.80 host only has Save. Model the 0.81 Click-only action with a long translation.
+        var reset = root.Children.OfType<Button>().SingleOrDefault(button => button != save);
+        if (reset == null)
+        {
+            reset = new Button
+            {
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom,
+                Padding = new Thickness(8, 0, 8, 0), Margin = new Thickness(8, 10, 2, 2),
+            };
+            Grid.SetRow(reset, Grid.GetRow(save));
+            root.Children.Add(reset);
+        }
+        reset.Content = "Restore all default settings";
+        var originalPadding = reset.Padding;
+        try
+        {
+            window.Show();
+            PumpBindings();
+            Assert.Multiple(() =>
+            {
+                Assert.That(reset.ActualWidth, Is.GreaterThan(104));
+                Assert.That(save.RenderSize, Is.EqualTo(reset.RenderSize));
+                Assert.That(save.Margin, Is.EqualTo(reset.Margin));
+                Assert.That(save.Background, Is.Not.EqualTo(reset.Background));
+                Assert.That(save.FontWeight, Is.EqualTo(FontWeights.Normal));
+                Assert.That(reset.FontWeight, Is.EqualTo(FontWeights.Normal));
+                Assert.That(((TabItem)tabs.SelectedItem).FontWeight, Is.EqualTo(FontWeights.Normal));
+            });
+            _theme.Apply(new AppearanceSettings { Enabled = false });
+            PumpBindings();
+            Assert.That(save.Width, Is.EqualTo(originalWidth));
+            Assert.That(reset.Padding, Is.EqualTo(originalPadding));
+            Assert.That(BindingOperations.IsDataBound(save, FrameworkElement.WidthProperty), Is.False);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [Test]
+    public void Switching_plugin_pages_normalizes_only_the_visible_view_and_restores_each_page()
+    {
+        var window = new SettingsWindow();
+        var (_, tabs, _) = SettingsTree(window);
+        var page = tabs.Items.OfType<TabItem>().Select(tab => tab.Content).OfType<Grid>()
+            .Single(grid => grid.Children.OfType<ListBox>().Any());
+        var scroll = page.Children.OfType<ScrollViewer>().Single();
+        var host = (ContentControl)scroll.Content;
+        var first = new TextBlock { FontWeight = FontWeights.SemiBold };
+        var second = new Button { FontWeight = FontWeights.Bold };
+        host.Content = new UserControl { Content = first };
+        var edits = new LayoutEdits();
+        try
+        {
+            Assert.That(StandaloneStyles(edits).Apply(window), Is.True);
+            Assert.That(first.FontWeight, Is.EqualTo(FontWeights.Normal));
+            host.Content = new UserControl { Content = second };
+            Assert.That(first.FontWeight, Is.EqualTo(FontWeights.SemiBold));
+            Assert.That(second.FontWeight, Is.EqualTo(FontWeights.Normal));
+            edits.Restore();
+            Assert.That(second.FontWeight, Is.EqualTo(FontWeights.Bold));
+            Assert.That(scroll.Parent, Is.SameAs(page));
+            host.Content = new UserControl { Content = first };
+            Assert.That(first.FontWeight, Is.EqualTo(FontWeights.SemiBold));
+        }
+        finally
+        {
+            edits.Restore();
+            window.Close();
+        }
+    }
+
     [Test]
     public void Both_native_plugin_tabs_are_styled_before_selection_and_restore_in_place()
     {
